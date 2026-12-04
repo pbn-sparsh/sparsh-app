@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#5c0e18">
+  <meta name="description" content="Sparsh 2027 admin dashboard — check-in, reports, and local backup.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Sparsh Admin">
+  <meta name="robots" content="noindex">
+  <title>Sparsh 2027 — Admin</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icons/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to dashboard</a>
+  <div id="net-badge" class="net-badge" role="status" aria-live="polite">Online</div>
+
+  <div class="page">
+    <header class="hero hero-admin">
+      <h1 class="hero-logo">
+        <img src="images/logo.png" width="1600" height="728" alt="Sparsh 2027">
+      </h1>
+      <p class="hero-tagline">Desk console · registrations, check-in, and backups on this device.</p>
+    </header>
+
+    <main id="main" class="wrap wrap-wide">
+      <section id="pin-screen" class="pin-screen">
+        <div class="card pin-card">
+          <h1>Admin access</h1>
+          <p style="color:var(--ink-muted);margin-top:0;">Enter the desk PIN to unlock this device. The unlock lasts only for this browser session.</p>
+          <form id="pin-form" autocomplete="off">
+            <div class="field">
+              <label for="pin">PIN</label>
+              <input id="pin" name="pin" type="password" inputmode="numeric" maxlength="24" required>
+              <span class="error" id="err-pin"></span>
+            </div>
+            <button type="submit" class="btn btn-gold btn-block">Unlock</button>
+          </form>
+        </div>
+      </section>
+
+      <section id="dash" class="hidden">
+        <div class="admin-top">
+          <h1 class="serif">Dashboard</h1>
+          <button type="button" class="btn btn-ghost" id="btn-lock">Lock</button>
+        </div>
+
+        <div class="stats" id="stats"></div>
+
+        <h2 class="section-title">Check-in</h2>
+        <div class="card">
+          <div class="scan-box">
+            <div>
+              <p class="field-label" style="margin-top:0;">Scan QR with camera</p>
+              <div class="video-wrap">
+                <video id="scan-video" playsinline muted></video>
+                <canvas id="scan-canvas"></canvas>
+              </div>
+              <div class="btn-row" style="margin-top:10px;">
+                <button type="button" class="btn btn-gold" id="btn-scan">Start camera</button>
+                <button type="button" class="btn btn-ghost-dark" id="btn-scan-stop">Stop</button>
+              </div>
+              <p class="hint" id="scan-hint">Uses the rear camera when available. Scanning stays on this device.</p>
+            </div>
+            <div>
+              <form id="manual-form">
+                <div class="field">
+                  <label for="manual-code">Or type the registration code</label>
+                  <input id="manual-code" class="input" type="text" placeholder="SP27-XXXXXX" autocomplete="off" maxlength="12" style="text-transform:uppercase;">
+                </div>
+                <button type="submit" class="btn btn-maroon btn-block">Look up</button>
+              </form>
+              <div id="checkin-result" class="checkin-result"></div>
+            </div>
+          </div>
+        </div>
+
+        <h2 class="section-title">Registrations</h2>
+        <div class="card">
+          <div class="toolbar">
+            <button type="button" class="btn btn-gold" id="btn-csv">Download CSV</button>
+            <button type="button" class="btn btn-maroon" id="btn-json">Download full backup (JSON)</button>
+            <button type="button" class="btn btn-ghost-dark" id="btn-sync">Sync</button>
+          </div>
+          <p id="sync-msg" class="hint" role="status" aria-live="polite"></p>
+          <div class="field search-box">
+            <label for="search">Search by name, WhatsApp, code, or city</label>
+            <input id="search" class="input" type="search" placeholder="Start typing…">
+          </div>
+          <div class="table-wrap">
+            <table class="data" id="reg-table">
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>WhatsApp</th>
+                  <th>Code</th>
+                  <th>City</th>
+                  <th>Attendees</th>
+                  <th>Food</th>
+                  <th>Checked in</th>
+                  <th>Synced</th>
+                </tr>
+              </thead>
+              <tbody id="reg-body"></tbody>
+            </table>
+          </div>
+          <p id="table-empty" class="empty hidden">No registrations on this device yet.</p>
+        </div>
+
+        <h2 class="section-title">Suggestions</h2>
+        <div class="card">
+          <div class="toolbar">
+            <button type="button" class="btn btn-ghost-dark" id="btn-suggestions-csv">Download suggestions CSV</button>
+          </div>
+          <div id="suggestions-list"></div>
+          <p id="suggestions-empty" class="empty hidden">No suggestions on this device yet.</p>
+        </div>
+      </section>
+    </main>
+
+    <div id="modal-root"></div>
+    <p class="footer-note">Sparsh 2027 · Admin · Data never leaves this device unless you sync</p>
+  </div>
+
+  <script src="lib/jsQR.js"></script>
+  <script src="db.js"></script>
+  <script src="backup.js"></script>
+  <script src="admin.js"></script>
+</body>
+</html>

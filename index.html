@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#5c0e18">
+  <meta name="description" content="Register for Sparsh 2027 — an elegant evening gathering. Works offline.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Sparsh 2027">
+  <title>Sparsh 2027 — Registration</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icons/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to registration</a>
+  <div id="net-badge" class="net-badge" role="status" aria-live="polite">Online</div>
+  <div id="confetti" class="confetti" aria-hidden="true"></div>
+
+  <div class="page">
+    <header class="hero">
+      <h1 class="hero-logo">
+        <img src="images/logo.png" width="1600" height="728" alt="Sparsh 2027">
+      </h1>
+      <p class="hero-tagline">A gathering of hearts. An evening to remember.</p>
+    </header>
+
+    <main id="main" class="wrap">
+
+      <section id="screen-attend" class="card" aria-labelledby="attend-title">
+        <h2 id="attend-title" class="serif" style="margin-top:0;color:var(--indigo-900);font-size:1.55rem;">Will you be attending Sparsh 2027?</h2>
+        <p style="color:var(--ink-muted);margin-top:0;">Choose one to continue. Your answer stays on this device until you submit a registration.</p>
+        <div class="choice-pair">
+          <button type="button" class="btn btn-gold choice-btn" id="btn-yes">
+            Yes, I'll be there
+            <small>Continue to registration</small>
+          </button>
+          <button type="button" class="btn btn-maroon choice-btn" id="btn-no">
+            Sorry, can't make it
+            <small>We'll keep a seat in our hearts</small>
+          </button>
+        </div>
+      </section>
+
+      <section id="screen-decline" class="card hidden" aria-labelledby="decline-title">
+        <div class="decline-screen">
+          <p class="hero-kicker" style="color:var(--gold-700);">Until we meet again</p>
+          <h2 id="decline-title">We'll miss you this time.</h2>
+          <p>Hope to see you at the next Sparsh. The evening will be warmer when you can join us.</p>
+          <button type="button" class="btn btn-ghost-dark" id="btn-back-attend">Back</button>
+        </div>
+      </section>
+
+      <section id="screen-form" class="card hidden">
+        <div class="progress" aria-hidden="true">
+          <span id="prog-1" class="is-current"></span>
+          <span id="prog-2"></span>
+          <span id="prog-3"></span>
+        </div>
+        <p class="step-label" id="step-label">Step 1 of 3 — Personal details</p>
+
+        <form id="reg-form" novalidate>
+          <div id="step-1">
+            <div class="grid-2">
+              <div class="field">
+                <label for="firstName">First name <span class="req">*</span></label>
+                <input id="firstName" name="firstName" type="text" autocomplete="given-name" required maxlength="80">
+                <span class="error" id="err-firstName"></span>
+              </div>
+              <div class="field">
+                <label for="lastName">Last name <span class="req">*</span></label>
+                <input id="lastName" name="lastName" type="text" autocomplete="family-name" required maxlength="80">
+                <span class="error" id="err-lastName"></span>
+              </div>
+            </div>
+            <div class="field">
+              <label for="phone">WhatsApp number <span class="req">*</span></label>
+              <input id="phone" name="phone" type="tel" inputmode="numeric" autocomplete="tel" required placeholder="9876543210" maxlength="16">
+              <span class="hint">10-digit Indian mobile number</span>
+              <span class="error" id="err-phone"></span>
+            </div>
+            <div class="field">
+              <label for="email">Email <span class="req">*</span></label>
+              <input id="email" name="email" type="email" autocomplete="email" required maxlength="120">
+              <span class="error" id="err-email"></span>
+            </div>
+            <div class="field">
+              <label for="city">City <span class="req">*</span></label>
+              <input id="city" name="city" type="text" autocomplete="address-level2" required maxlength="80">
+              <span class="error" id="err-city"></span>
+            </div>
+            <div class="grid-2">
+              <div class="field">
+                <label for="organization">Organization / Business</label>
+                <input id="organization" name="organization" type="text" autocomplete="organization" maxlength="120">
+              </div>
+              <div class="field">
+                <label for="designation">Designation / Profession</label>
+                <input id="designation" name="designation" type="text" autocomplete="organization-title" maxlength="80">
+              </div>
+            </div>
+            <div class="field">
+              <span class="field-label" id="photo-label">Professional photo <span class="req">*</span></span>
+              <div class="photo-row">
+                <div class="photo-preview" id="photo-preview">Photo</div>
+                <div>
+                  <label class="btn btn-ghost-dark file-btn">
+                    Choose photo
+                    <input id="photo" name="photo" type="file" accept="image/*" aria-labelledby="photo-label">
+                  </label>
+                  <span class="hint">Camera or gallery. We'll resize it on your device.</span>
+                  <span class="error" id="err-photo"></span>
+                </div>
+              </div>
+            </div>
+            <div class="form-nav">
+              <button type="button" class="btn btn-gold" id="btn-to-step-2">Continue</button>
+            </div>
+          </div>
+
+          <div id="step-2" class="hidden">
+            <div class="field">
+              <span class="field-label" id="food-label">Your food preference <span class="req">*</span></span>
+              <div class="choice-grid" role="radiogroup" aria-labelledby="food-label">
+                <label class="choice-card">
+                  <input type="radio" name="food" value="jain">
+                  <span class="choice-card-body"><strong>Jain</strong></span>
+                </label>
+                <label class="choice-card">
+                  <input type="radio" name="food" value="non-jain">
+                  <span class="choice-card-body"><strong>Non-Jain</strong></span>
+                </label>
+              </div>
+              <span class="error" id="err-food"></span>
+            </div>
+
+            <div class="field">
+              <label id="guests-label" for="guest-count">Additional members accompanying you</label>
+              <p class="hint" style="margin-top:0;">Excluding yourself and children. 0–10.</p>
+              <div class="stepper">
+                <button type="button" id="guest-minus" aria-label="Decrease additional members">−</button>
+                <output id="guest-count" aria-labelledby="guests-label">0</output>
+                <button type="button" id="guest-plus" aria-label="Increase additional members">+</button>
+              </div>
+              <div id="guest-fields"></div>
+              <span class="error" id="err-guests"></span>
+            </div>
+
+            <div class="field">
+              <label id="children-label" for="child-count">Number of children</label>
+              <p class="hint" style="margin-top:0;">0–10. Age 0–17, including below 1 year.</p>
+              <div class="stepper">
+                <button type="button" id="child-minus" aria-label="Decrease number of children">−</button>
+                <output id="child-count" aria-labelledby="children-label">0</output>
+                <button type="button" id="child-plus" aria-label="Increase number of children">+</button>
+              </div>
+              <div id="child-fields"></div>
+              <span class="error" id="err-children"></span>
+            </div>
+
+            <div class="field">
+              <label for="special">Special requirements, allergies, or accessibility needs</label>
+              <textarea id="special" name="special" maxlength="500" placeholder="Optional"></textarea>
+            </div>
+
+            <div class="form-nav">
+              <button type="button" class="btn btn-ghost-dark" id="btn-back-1">Back</button>
+              <button type="button" class="btn btn-gold" id="btn-to-step-3">Review</button>
+            </div>
+          </div>
+
+          <div id="step-3" class="hidden">
+            <div id="review-mount"></div>
+            <span class="error" id="err-submit"></span>
+            <div class="form-nav">
+              <button type="button" class="btn btn-ghost-dark" id="btn-back-2">Back</button>
+              <button type="submit" class="btn btn-gold" id="btn-submit">Submit Registration</button>
+            </div>
+          </div>
+        </form>
+      </section>
+
+      <section id="screen-success" class="card hidden" aria-live="polite">
+        <div class="success-hero">
+          <p class="hero-kicker" style="color:var(--gold-700);">You're in</p>
+          <h2 id="thanks-title">Thank you! You're registered for Sparsh 2027.</h2>
+        </div>
+        <article class="pass-card" id="pass-card">
+          <p class="pass-kicker">Entry pass</p>
+          <img class="pass-logo" src="images/logo.png" width="1600" height="728" alt="Sparsh 2027">
+          <div class="pass-photo"><img id="pass-photo" alt="Registrant photo"></div>
+          <p class="pass-name serif" id="pass-name"></p>
+          <p class="pass-code" id="pass-code"></p>
+          <p class="pass-meta" id="pass-meta"></p>
+          <div class="pass-qr" id="pass-qr" aria-label="Registration QR code"></div>
+        </article>
+        <p class="instruction">Please show this QR code at the registration desk on the event day.</p>
+        <div class="btn-row">
+          <button type="button" class="btn btn-gold" id="btn-download">Download QR / Pass</button>
+          <button type="button" class="btn btn-ghost-dark" id="btn-another">Register another person</button>
+        </div>
+      </section>
+
+      <section id="suggestion-box" class="card" aria-labelledby="suggestion-title">
+        <h2 id="suggestion-title" class="serif" style="margin-top:0;color:var(--indigo-900);font-size:1.55rem;">Suggestion box</h2>
+        <p style="color:var(--ink-muted);margin-top:0;">Tell us what would make Sparsh 2027 even better — format, hospitality, speakers, timing, or anything else on your mind.</p>
+        <div class="field">
+          <label for="suggestion-name">Your name</label>
+          <input id="suggestion-name" name="suggestion-name" type="text" maxlength="80" autocomplete="name" placeholder="Optional">
+        </div>
+        <div class="field">
+          <label for="suggestion-text">Your suggestion <span class="req">*</span></label>
+          <textarea id="suggestion-text" name="suggestion-text" maxlength="800" placeholder="Share an idea for the event"></textarea>
+          <span class="error" id="err-suggestion"></span>
+        </div>
+        <button type="button" class="btn btn-gold btn-block" id="btn-send-suggestion">Send suggestion</button>
+        <p id="suggestion-msg" class="hint" role="status" aria-live="polite"></p>
+      </section>
+    </main>
+
+    <p class="footer-note">Sparsh 2027 · Registration is stored on this device</p>
+  </div>
+
+  <script src="lib/qrcode.min.js"></script>
+  <script src="db.js"></script>
+  <script src="backup.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
