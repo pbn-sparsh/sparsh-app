@@ -1,0 +1,24 @@
+import React, { lazy, Suspense } from 'react';
+import { createRoot } from 'react-dom/client';
+import '@fontsource-variable/plus-jakarta-sans';
+import '@fontsource/noto-sans-gujarati/400.css';
+import '@fontsource/noto-sans-gujarati/700.css';
+import './styles.css';
+import App from './App';
+import { requestPersistence } from './kv';
+
+const Admin = lazy(() => import('./admin/Admin'));
+const isAdmin = location.pathname.replace(/\/$/, '') === '/admin';
+requestPersistence();
+
+createRoot(document.getElementById('root')!).render(
+  <React.StrictMode>
+    {isAdmin ? (
+      <Suspense fallback={<p className="boot">Loading…</p>}>
+        <Admin />
+      </Suspense>
+    ) : (
+      <App />
+    )}
+  </React.StrictMode>
+);

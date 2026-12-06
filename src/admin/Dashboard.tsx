@@ -1,0 +1,222 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { backend } from '../backend';
+import { CHAPTERS } from '../chapters';
+import type { DeviceStatus, Entry, GateGuest } from '../model';
+
+interface Data {
+  regs: GateGuest[];
+  entries: Entry[];
+  devices: DeviceStatus[];
+  at: Date;
+}
+
+function Bars({ rows, max }: { rows: { label: string; a: number; b?: number }[]; max?: number }) {
+  const m = max ?? Math.max(1, ...rows.map((r) => Math.max(r.a, r.b ?? 0)));
+  return (
+    <div className="bars">
+      {rows.map((r) => (
+        <div className="bar-row" key={r.label}>
+          <span className="bar-label">{r.label}</span>
+          <div className="bar-track">
+            <i className="bar-a" style={{ width: (r.a / m) * 100 + '%' }} />
+            {r.b !== undefined && <i className="bar-b" style={{ width: (r.b / m) * 100 + '%' }} />}
+          </div>
+          <span className="bar-num">{r.b !== undefined ? `${r.b}/${r.a}` : r.a}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Stat({ n, label, sub }: { n: number | string; label: string; sub?: string }) {
+  return (
+    <div className="stat">
+      <b>{n}</b>
+      <span>{label}</span>
+      {sub && <small>{sub}</small>}
+    </div>
+  );
+}
+
+export default function Dashboard({ online }: { online: boolean }) {
+  const [data, setData] = useState<Data | null>(null);
+  const [err, setErr] = useState('');
+  const [waMsg, setWaMsg] = useState('');
+  const [waBusy, setWaBusy] = useState(false);
+
+  async function retryWhatsApp() {
+    setWaBusy(true);
+    setWaMsg('');
+    try {
+      const r = await backend!.sendPendingWhatsApp();
+      setWaMsg(`Sent ${r.sent}, failed ${r.failed}.`);
+      await load();
+    } catch {
+      setWaMsg('Could not reach the WhatsApp sender.');
+    }
+    setWaBusy(false);
+  }
+
+  const load = useCallback(async () => {
+    if (!backend) return;
+    try {
+      const [regs, entries, devices] = await Promise.all([backend.fetchAllRegistrations(), backend.fetchEntries(), backend.fetchDevices()]);
+      setData({ regs, entries, devices, at: new Date() });
+      setErr('');
+    } catch {
+      setErr('Could not load. Showing the last data received.');
+    }
+  }, []);
+
+  useEffect(() => {
+    load();
+    const t = setInterval(() => navigator.onLine && load(), 30000);
+    return () => clearInterval(t);
+  }, [load, online]);
+
+  const m = useMemo(() => {
+    if (!data) return null;
+    const { regs, entries } = data;
+    const att = regs.filter((r) => r.attending);
+    const declined = regs.length - att.length;
+    const adults = att.reduce((s, r) => s + r.adults, 0);
+    const kids = att.reduce((s, r) => s + r.kids, 0);
+    const jain = att.reduce((s, r) => s + r.jain, 0);
+    const inBy = new Map<string, { a: number; k: number }>();
+    const seen = new Set<string>();
+    for (const e of entries) {
+      if (seen.has(e.id)) continue;
+      seen.add(e.id);
+      const x = inBy.get(e.regId) ?? { a: 0, k: 0 };
+      x.a += e.adultsIn;
+      x.k += e.kidsIn;
+      inBy.set(e.regId, x);
+    }
+    let inA = 0;
+    let inK = 0;
+    let inJain = 0;
+    const byChapter = new Map<string, { reg: number; arr: number }>();
+    for (const r of regs) {
+      const i = inBy.get(r.id) ?? { a: 0, k: 0 };
+      inA += i.a;
+      inK += i.k;
+      const regPeople = r.adults + r.kids;
+      if (regPeople > 0) inJain += Math.round((r.jain * (i.a + i.k)) / regPeople); // pro-rata estimate
+      const c = byChapter.get(r.chapterId) ?? { reg: 0, arr: 0 };
+      c.reg += regPeople;
+      c.arr += i.a + i.k;
+      byChapter.set(r.chapterId, c);
+    }
+    const chapters = CHAPTERS.map((c) => ({ ...c, ...(byChapter.get(c.id) ?? { reg: 0, arr: 0 }) }));
+    const cities = [...new Set(CHAPTERS.map((c) => c.city))].map((city) => {
+      const cs = chapters.filter((c) => c.city === city);
+      return { city, reg: cs.reduce((s, c) => s + c.reg, 0), arr: cs.reduce((s, c) => s + c.arr, 0) };
+    });
+    const buckets = new Map<string, number>();
+    for (const e of entries) {
+      const d = new Date(e.scannedAt);
+      const key = `${String(d.getHours()).padStart(2, '0')}:${String(Math.floor(d.getMinutes() / 15) * 15).padStart(2, '0')}`;
+      buckets.set(key, (buckets.get(key) ?? 0) + e.adultsIn + e.kidsIn);
+    }
+    const timeline = [...buckets.entries()].sort().map(([label, a]) => ({ label, a }));
+    const peak = timeline.reduce((p, t) => (t.a > p.a ? t : p), { label: '-', a: 0 });
+    const phoneCount = new Map<string, number>();
+    regs.forEach((r) => phoneCount.set(r.phone, (phoneCount.get(r.phone) ?? 0) + 1));
+    const wa = {
+      sent: regs.filter((r) => r.waStatus === 'sent').length,
+      failed: regs.filter((r) => r.waStatus === 'failed').length,
+      pending: regs.filter((r) => !r.waStatus || r.waStatus === 'sending').length,
+    };
+    return {
+      wa,
+      att: att.length, declined, adults, kids, jain, regular: adults + kids - jain,
+      inA, inK, inJain, inRegular: inA + inK - inJain,
+      walkins: regs.filter((r) => r.source === 'walkin').length,
+      overrides: entries.filter((e) => e.override).length,
+      dupPhones: [...phoneCount.values()].filter((n) => n > 1).length,
+      chapters, cities, timeline, peak,
+      missingChapters: chapters.filter((c) => c.reg > 0 && c.arr === 0),
+    };
+  }, [data]);
+
+  if (!data || !m) return <section className="card"><p>{err || 'Loading dashboard…'}</p></section>;
+
+  const received = new Map<string, number>();
+  data.entries.forEach((e) => received.set(e.deviceId, (received.get(e.deviceId) ?? 0) + 1));
+  const health = data.devices.map((d) => {
+    const missing = Math.max(0, d.seq - (received.get(d.id) ?? 0));
+    const ageMin = Math.round((Date.now() - new Date(d.lastSeen).getTime()) / 60000);
+    return { ...d, missing, ageMin, bad: missing > 0 || d.pending > 0 || ageMin > 10 };
+  });
+  const incomplete = health.filter((h) => h.bad);
+
+  return (
+    <>
+      {incomplete.length > 0 && (
+        <p className="alert warn">
+          Data may be incomplete: {incomplete.map((h) => `${h.name} (${h.missing || h.pending} pending, last heard ${h.ageMin} min ago)`).join('; ')}
+        </p>
+      )}
+      <section className="card">
+        <div className="row-between">
+          <h2>Overview</h2>
+          <button className="btn ghost small" onClick={load}>Refresh</button>
+        </div>
+        <p className="muted small">Updated {data.at.toLocaleTimeString()} · counts only data that reached the server. {err}</p>
+        <div className="stats">
+          <Stat n={m.inA + m.inK} label="Arrived" sub={`${m.inA} adults · ${m.inK} kids`} />
+          <Stat n={m.adults + m.kids} label="Expected" sub={`${m.adults} adults · ${m.kids} kids`} />
+          <Stat n={m.att} label="Registrations" sub={`${m.declined} declined`} />
+          <Stat n={m.walkins} label="Walk-ins" sub={`${m.overrides} overrides`} />
+        </div>
+      </section>
+      <section className="card">
+        <h2>Food</h2>
+        <Bars rows={[{ label: 'Jain', a: m.jain, b: m.inJain }, { label: 'Regular', a: m.regular, b: m.inRegular }]} />
+        <p className="muted small">Bars show arrived/expected. Arrived food is a pro-rata estimate.</p>
+      </section>
+      <section className="card">
+        <h2>Chapters</h2>
+        <Bars rows={m.chapters.map((c) => ({ label: c.name, a: c.reg, b: c.arr }))} />
+        {m.missingChapters.length > 0 && <p className="muted small">No one arrived yet from: {m.missingChapters.map((c) => c.name).join(', ')}</p>}
+        {m.chapters.some((c) => c.reg === 0) && <p className="muted small">No registrations: {m.chapters.filter((c) => c.reg === 0).map((c) => c.name).join(', ')}</p>}
+      </section>
+      <section className="card">
+        <h2>Cities</h2>
+        <Bars rows={m.cities.map((c) => ({ label: c.city, a: c.reg, b: c.arr }))} />
+      </section>
+      <section className="card">
+        <h2>Arrivals by time</h2>
+        {m.timeline.length === 0 ? <p className="muted">No scans yet.</p> : <Bars rows={m.timeline} />}
+        {m.peak.a > 0 && <p className="muted small">Peak: {m.peak.label} ({m.peak.a} people per 15 min)</p>}
+      </section>
+      {backend?.mode === 'supabase' && (
+        <section className="card">
+          <div className="row-between">
+            <h2>WhatsApp</h2>
+            <button className="btn ghost small" disabled={waBusy || m.wa.sent === data.regs.length} onClick={retryWhatsApp}>{waBusy ? 'Sending…' : 'Send pending / retry failed'}</button>
+          </div>
+          <Bars rows={[{ label: 'Sent', a: m.wa.sent }, { label: 'Pending', a: m.wa.pending }, { label: 'Failed', a: m.wa.failed }]} max={Math.max(1, data.regs.length)} />
+          {waMsg && <p className="muted small">{waMsg}</p>}
+          {data.regs.filter((r) => r.waStatus === 'failed').slice(0, 5).map((r) => (
+            <p key={r.id} className="alert bad">{r.fullName}: {r.waError || 'unknown error'}</p>
+          ))}
+        </section>
+      )}
+      <section className="card">
+        <h2>Sync health</h2>
+        {health.length === 0 ? <p className="muted">No device has reported yet.</p> : (
+          <ul className="list static">
+            {health.map((h) => (
+              <li key={h.id}>
+                <span><b>{h.name}</b><small>{h.seq} scans · last heard {h.ageMin} min ago</small></span>
+                <span className={'pill ' + (h.bad ? 'bad' : 'ok')}>{h.bad ? `${h.missing || h.pending} pending` : 'OK'}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        {m.dupPhones > 0 && <p className="alert warn">{m.dupPhones} phone number(s) appear more than once (walk-in clash). Review in Supabase.</p>}
+      </section>
+    </>
+  );
+}

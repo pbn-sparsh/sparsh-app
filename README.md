@@ -1,64 +1,63 @@
-# Sparsh 2027 — Offline registration PWA
+# Sparsh 2027 — Registration, gate check-in and analytics
 
-Plain HTML, CSS, and vanilla JavaScript. No frameworks and no build step. Both pages share one IndexedDB database (`sparsh2027`).
+React + TypeScript + Vite PWA, Supabase (Postgres + Auth) backend. Plan and decisions: [PLAN.md](PLAN.md). The earlier plain-JS prototype is in `legacy/` for reference only.
 
-## Pages
-
-- `index.html` — public multi-step registration (no admin links)
-- `admin.html` — PIN-protected desk dashboard, check-in, CSV/JSON export, sync
-
-Default admin PIN is `2027`. Change `ADMIN_PIN` at the top of `admin.js` before you share the site.
-
-## Google Drive + Sheets backup
-
-Registrations stay in IndexedDB so the PWA works offline. When the device is online, photos can be copied to Google Drive and rows to Google Sheets — including if local IndexedDB fails.
-
-1. Open [script.google.com](https://script.google.com) → **New project**. Name it `Sparsh 2027 Backup`.
-2. Paste the contents of `google-backup.gs` over the stub file. Keep `BACKUP_KEY` the same as in `backup.js`.
-3. **Deploy → New deployment → Web app**. Execute as **Me**. Who has access: **Anyone**.
-4. Copy the web-app URL into `GOOGLE_SCRIPT_URL` at the top of `backup.js`.
-5. Submit a test registration while online. The first request creates a spreadsheet named **Sparsh 2027 Backup** and a Drive folder named **Sparsh 2027 Photos** in that Google account.
-6. Admin **Sync** pushes any unsynced local records and suggestions to the same Sheet/Drive.
-
-Photos are stored as files in Drive. The Sheet stores the Drive file URL, not the image bytes.
-
-## Library files (required for QR)
-
-The app **must not** load these from a CDN at runtime. They are already in `lib/` if you cloned this folder. If you need to fetch them again, download these two files and keep these names:
-
-1. **QR generator** (public registration pass)  
-   https://cdn.jsdelivr.net/npm/qrcode@1.5.1/build/qrcode.min.js  
-   Save as: `lib/qrcode.min.js`
-
-2. **QR scanner** (admin camera check-in)  
-   https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js  
-   Save as: `lib/jsQR.js`  
-   (A minified `jsQR.min.js` from the same package is fine if you rename it to `jsQR.js`.)
-
-`sw.js` caches both files so the app keeps working offline after the first visit.
-
-## Local preview
-
-Serve the folder over HTTP (required for the service worker, camera, and IndexedDB on some browsers):
+## Run locally
 
 ```bash
-npx --yes serve .
+npm install
+npm run dev      # http://localhost:8080  (guest form)  and  /admin  (desk)
+npm run build    # type-check + production build + service worker
 ```
 
-or
+Without Supabase keys, `npm run dev` uses a **dev-only local backend** (this browser's IndexedDB; desk password `sparsh2027`). Production builds never use it: without keys they show "not configured".
 
-```bash
-python -m http.server 8080
-```
+## Connect Supabase
 
-Open `http://localhost:8080/` for registration and `http://localhost:8080/admin.html` for the desk.
+1. Create a Supabase project. In the SQL editor run `supabase/migrations/0001_init.sql`.
+2. Also run `0002_whatsapp.sql` and `0003_staff_and_rate_limit.sql`. Create the **first** super admin by hand (Authentication → Users, then the `insert into staff` line at the bottom of `0001_init.sql`). After that, add volunteers inside the app: `/admin` → **Volunteers** (name, email, temporary password, role). That tab uses the `manage-staff` function below.
+3. Copy `.env.example` to `.env.local` and fill `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (public anon key only; never the service_role key).
+4. In Netlify set the same two variables. The `_redirects` file makes `/admin` work.
 
-## Netlify deploy
+## Event-day basics
 
-1. Create a free account at [netlify.com](https://www.netlify.com/).
-2. Drag this whole project folder onto [app.netlify.com/drop](https://app.netlify.com/drop), **or** in the Netlify UI choose **Add new site → Deploy manually** and upload the folder.
-3. Leave the publish directory as the folder root (the directory that contains `index.html`). There is no build command.
-4. After deploy, open the site once online so the service worker can cache everything. Camera check-in needs HTTPS, which Netlify provides automatically.
-5. Optional CLI: `npx netlify-cli deploy --dir . --prod`
+- Before the event, on good wifi: open `/admin` on each gate phone, sign in, tap **Download** (guest list), then Add to Home Screen. Check "Guest list N ✓".
+- Scans work offline; they upload automatically when a connection is available. The badge shows `✓ Synced` or `N pending`. The Dashboard → Sync health lists every device.
 
-Change `ADMIN_PIN` in `admin.js` before making the URL public.
+## WhatsApp (WAPANEL)
+
+Template: `sparsh_2027_entry_pass` (Gujarati, `gu`, image header, one body variable `{{contact_name}}`). After a registration is saved, the `send-whatsapp` Edge Function draws the guest's QR as an image, stores it in the public `passes` bucket under an unguessable name, and calls WAPANEL `POST /developer/send-template` (`x-api-key`) with that image as the header and the guest's name as `contact_name`.
+
+1. Run `supabase/migrations/0002_whatsapp.sql`.
+2. Deploy: `supabase functions deploy send-whatsapp --no-verify-jwt` (the function checks its own secret or a super-admin login).
+3. Set secrets (the API key goes here, never in chat or in git):
+   ```bash
+   supabase secrets set WAPANEL_API_KEY=... WEBHOOK_SECRET=<long random> \
+     WA_TEMPLATE_ATTENDING=sparsh_2027_entry_pass WA_LANGUAGE=gu \
+     WAPANEL_BASE_URL=https://<production api host>/api
+   ```
+   Optional: `WA_TEMPLATE_DECLINED=<name>` (without it, declined guests get no message), `WA_BODY_VARS=contact_name:fullName`, `WA_NAMED_PARAMS=false` if WAPANEL expects positional values.
+4. Supabase dashboard → Database → Webhooks: new webhook on `registrations` INSERT, type Supabase Edge Function → `send-whatsapp`, add header `x-webhook-secret: <same WEBHOOK_SECRET>`.
+5. Admin Dashboard → WhatsApp shows sent / pending / failed with a retry button.
+
+Not verified against WAPANEL yet: whether it wants the image header and the named `contact_name` inside `components` exactly as sent (its docs only say "Meta components array"). The first real test message decides; if it fails, the error text is saved on the registration and shown by the retry button.
+
+## Volunteers and spam protection
+
+- Deploy once: `supabase functions deploy manage-staff --no-verify-jwt` (it checks for a super-admin login itself; the service key stays on the server).
+- `0003` adds a rate limit inside `submit_registration`: 10 submissions per IP per 10 minutes and 300 per minute overall (error `rate_limited`, shown to the guest as "try again in a few minutes"). Turnstile/CAPTCHA is not added; if bots still get through, add it in front of the form.
+
+## Go live checklist
+
+1. **Netlify**: connect the repo; build `npm run build`, publish `dist`. Environment variables: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (publishable key only, never service_role).
+2. **Hostinger DNS** for `webito.ai`: add `CNAME  pbnsparsh  →  <your-site>.netlify.app`, then add the domain in Netlify (HTTPS is automatic).
+3. **Supabase** → Authentication → URL Configuration: Site URL `https://pbnsparsh.webito.ai`.
+4. **WhatsApp**: switch `WAPANEL_BASE_URL` and `WAPANEL_API_KEY` secrets to production (see above) and redeploy `send-whatsapp`.
+5. **Remove test data** in the SQL editor before launch:
+   ```sql
+   delete from entries where reg_id in (select id from registrations where company = 'ZZ-TEST');
+   delete from registrations where company = 'ZZ-TEST';
+   delete from devices;
+   delete from rate_hits;
+   ```
+6. Rotate any token that was ever pasted in chat (WAPANEL docs-MCP token, API keys).

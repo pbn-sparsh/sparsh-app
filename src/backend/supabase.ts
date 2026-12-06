@@ -1,0 +1,199 @@
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import type { DeviceStatus, Entry, GateGuest, Session, StaffMember } from '../model';
+import type { FormData, Registration } from '../types';
+import { DuplicateError, RateLimitError, type Backend } from './types';
+
+const url = import.meta.env.VITE_SUPABASE_URL as string;
+const anon = import.meta.env.VITE_SUPABASE_ANON_KEY as string;
+// Created on first use so a build without keys can still load (the local dev backend or the 'not configured' notice).
+let client: SupabaseClient | null = null;
+const sb = () => (client ??= createClient(url, anon, { auth: { persistSession: true, autoRefreshToken: true } }));
+
+const GUEST_COLS =
+  'id,code,full_name,phone,chapter_id,company,thumb,attending,adults,kids,jain,special,created_at,source,wa_status,wa_error';
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const toGuest = (r: any): GateGuest => ({
+  id: r.id,
+  code: r.code,
+  fullName: r.full_name,
+  phone: r.phone,
+  chapterId: r.chapter_id,
+  company: r.company ?? '',
+  thumb: r.thumb ?? '',
+  attending: r.attending,
+  adults: r.adults,
+  kids: r.kids,
+  jain: r.jain,
+  special: r.special ?? '',
+  createdAt: r.created_at,
+  source: r.source,
+  waStatus: r.wa_status ?? null,
+  waError: r.wa_error ?? null,
+});
+
+const toEntry = (r: any): Entry => ({
+  id: r.id,
+  regId: r.reg_id,
+  code: r.code,
+  adultsIn: r.adults_in,
+  kidsIn: r.kids_in,
+  deviceId: r.device_id,
+  deviceSeq: r.device_seq,
+  scannedAt: r.scanned_at,
+  receivedAt: r.received_at,
+  override: r.override,
+});
+
+async function fetchAll(table: string, cols: string): Promise<any[]> {
+  // PostgREST caps a response at 1000 rows by default; page through it.
+  const out: any[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await sb().from(table).select(cols).order('id').range(from, from + 999);
+    if (error) throw error;
+    out.push(...(data ?? []));
+    if (!data || data.length < 1000) break;
+  }
+  return out;
+}
+
+async function role(): Promise<Session | null> {
+  const { data } = await sb().auth.getSession();
+  const user = data.session?.user;
+  if (!user) return null;
+  const { data: staff } = await sb().from('staff').select('role').eq('user_id', user.id).maybeSingle();
+  if (!staff) return null;
+  return { email: user.email ?? '', role: staff.role };
+}
+
+// The manage-staff Edge Function answers with { error } and a non-2xx status; surface that text.
+async function callStaff(body: Record<string, unknown>) {
+  const { error } = await sb().functions.invoke('manage-staff', { body });
+  if (!error) return;
+  let msg = error.message;
+  const ctx = (error as { context?: Response }).context;
+  if (ctx && typeof ctx.json === 'function') msg = (await ctx.json().catch(() => null))?.error ?? msg;
+  throw new Error(msg);
+}
+
+export const supabaseBackend: Backend = {
+  mode: 'supabase',
+  async submitRegistration(f: FormData) {
+    const { data, error } = await sb().rpc('submit_registration', {
+      p: {
+        full_name: f.fullName,
+        phone: f.phone,
+        chapter_id: f.chapterId,
+        company: f.company,
+        email: f.email,
+        photo: f.photo,
+        thumb: f.thumb,
+        attending: f.attending,
+        adults: f.adults,
+        kids: f.kids,
+        jain: f.jain,
+        special: f.special,
+      },
+    });
+    if (error) {
+      if (/duplicate_phone/.test(error.message)) throw new DuplicateError();
+      if (/rate_limited/.test(error.message)) throw new RateLimitError();
+      throw error;
+    }
+    return { ...f, id: data.id, code: data.code, createdAt: data.created_at, source: 'online' };
+  },
+  async sendSuggestion(name, text) {
+    const { error } = await sb().from('suggestions').insert({ name, text });
+    if (error) throw error;
+  },
+  getSession: role,
+  async signIn(email, password) {
+    const { error } = await sb().auth.signInWithPassword({ email, password });
+    if (error) throw error;
+    const s = await role();
+    if (!s) {
+      await sb().auth.signOut();
+      throw new Error('This account is not allowed to use the admin area.');
+    }
+    return s;
+  },
+  async signOut() {
+    await sb().auth.signOut();
+  },
+  async fetchGuestList() {
+    return (await fetchAll('registrations', GUEST_COLS)).map(toGuest);
+  },
+  async fetchEntries() {
+    return (await fetchAll('entries', '*')).map(toEntry);
+  },
+  async pushEntries(entries) {
+    if (!entries.length) return;
+    const rows = entries.map((e) => ({
+      id: e.id,
+      reg_id: e.regId,
+      code: e.code,
+      adults_in: e.adultsIn,
+      kids_in: e.kidsIn,
+      device_id: e.deviceId,
+      device_seq: e.deviceSeq,
+      scanned_at: e.scannedAt,
+      override: e.override,
+    }));
+    const { error } = await sb().from('entries').upsert(rows, { onConflict: 'id', ignoreDuplicates: true });
+    if (error) throw error;
+  },
+  async pushWalkins(regs) {
+    if (!regs.length) return;
+    const rows = regs.map((r) => ({
+      id: r.id,
+      code: r.code,
+      full_name: r.fullName,
+      phone: r.phone,
+      chapter_id: r.chapterId,
+      company: r.company,
+      email: r.email,
+      photo: r.photo,
+      thumb: r.thumb,
+      attending: true,
+      adults: r.adults,
+      kids: r.kids,
+      jain: r.jain,
+      special: r.special,
+      created_at: r.createdAt,
+      source: 'walkin',
+    }));
+    const { error } = await sb().from('registrations').upsert(rows, { onConflict: 'id', ignoreDuplicates: true });
+    if (error) throw error;
+  },
+  async heartbeat(d) {
+    const { error } = await sb()
+      .from('devices')
+      .upsert({ id: d.id, name: d.name, seq: d.seq, pending: d.pending, last_seen: new Date().toISOString() });
+    if (error) throw error;
+  },
+  async fetchDevices() {
+    const { data, error } = await sb().from('devices').select('*');
+    if (error) throw error;
+    return (data ?? []).map((r: any) => ({ id: r.id, name: r.name, lastSeen: r.last_seen, seq: r.seq, pending: r.pending }));
+  },
+  async sendPendingWhatsApp() {
+    const { data, error } = await sb().functions.invoke('send-whatsapp', { body: { sweep: true } });
+    if (error) throw error;
+    const c = data?.counts ?? {};
+    return { sent: c.sent ?? 0, failed: c.failed ?? 0, skipped: c.skipped ?? 0 };
+  },
+  async listStaff() {
+    const { data, error } = await sb().from('staff').select('user_id,name,email,role').order('name');
+    if (error) throw error;
+    return (data ?? []).map((r: any): StaffMember => ({ userId: r.user_id, name: r.name ?? '', email: r.email ?? '', role: r.role }));
+  },
+  async addStaff(s) {
+    await callStaff({ action: 'add', ...s });
+  },
+  async removeStaff(userId) {
+    await callStaff({ action: 'remove', userId });
+  },
+  async fetchAllRegistrations() {
+    return (await fetchAll('registrations', GUEST_COLS)).map(toGuest);
+  },
+};

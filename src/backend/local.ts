@@ -1,0 +1,93 @@
+// DEV-ONLY backend: pretends to be the server using this browser's IndexedDB,
+// so the whole flow can be tried without Supabase. Never used in production builds.
+import { kvGet, kvSet } from '../kv';
+import type { DeviceStatus, Entry, GateGuest, Session, StaffMember } from '../model';
+import type { FormData, Registration } from '../types';
+import { DuplicateError, type Backend } from './types';
+
+const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const makeCode = () => {
+  const b = new Uint8Array(10);
+  crypto.getRandomValues(b);
+  return 'SP27-' + Array.from(b, (x) => CODE_CHARS[x % CODE_CHARS.length]).join('');
+};
+const strip = (r: Registration): GateGuest => {
+  const { photo: _p, email: _e, ...rest } = r;
+  void _p;
+  void _e;
+  return rest;
+};
+
+export const localBackend: Backend = {
+  mode: 'local',
+  async submitRegistration(form: FormData) {
+    const all = await kvGet<Registration[]>('srv.regs', []);
+    if (all.some((r) => r.source === 'online' && r.phone === form.phone)) throw new DuplicateError();
+    const reg: Registration = { ...form, id: crypto.randomUUID(), code: makeCode(), createdAt: new Date().toISOString(), source: 'online' };
+    await kvSet('srv.regs', [...all, reg]);
+    return reg;
+  },
+  async sendSuggestion(name, text) {
+    const all = await kvGet<unknown[]>('srv.sugg', []);
+    await kvSet('srv.sugg', [...all, { name, text, createdAt: new Date().toISOString() }]);
+  },
+  async getSession() {
+    return kvGet<Session | null>('srv.session', null);
+  },
+  async signIn(email, password) {
+    if (password !== 'sparsh2027') throw new Error('Wrong password (dev mode password: sparsh2027)');
+    const s: Session = { email, role: 'super' };
+    await kvSet('srv.session', s);
+    return s;
+  },
+  async signOut() {
+    await kvSet('srv.session', null);
+  },
+  async fetchGuestList() {
+    return (await kvGet<Registration[]>('srv.regs', [])).map(strip);
+  },
+  async fetchEntries() {
+    return kvGet<Entry[]>('srv.entries', []);
+  },
+  async pushEntries(entries) {
+    const all = await kvGet<Entry[]>('srv.entries', []);
+    const seen = new Set(all.map((e) => e.id));
+    const add = entries.filter((e) => !seen.has(e.id)).map((e) => ({ ...e, receivedAt: new Date().toISOString() }));
+    await kvSet('srv.entries', [...all, ...add]);
+  },
+  async pushWalkins(regs) {
+    const all = await kvGet<Registration[]>('srv.regs', []);
+    const seen = new Set(all.map((r) => r.id));
+    await kvSet('srv.regs', [...all, ...regs.filter((r) => !seen.has(r.id))]);
+  },
+  async heartbeat(d) {
+    const all = await kvGet<DeviceStatus[]>('srv.devices', []);
+    await kvSet('srv.devices', [...all.filter((x) => x.id !== d.id), { ...d, lastSeen: new Date().toISOString() }]);
+  },
+  async fetchDevices() {
+    return kvGet<DeviceStatus[]>('srv.devices', []);
+  },
+  async sendPendingWhatsApp() {
+    return { sent: 0, failed: 0, skipped: 0 }; // WhatsApp only exists with the real backend
+  },
+  async listStaff() {
+    const me = await kvGet<Session | null>('srv.session', null);
+    const all = await kvGet<StaffMember[]>('srv.staff', []);
+    return me && !all.some((x) => x.email === me.email) ? [{ userId: 'me', name: 'You (dev)', email: me.email, role: me.role }, ...all] : all;
+  },
+  async addStaff(s) {
+    const all = await kvGet<StaffMember[]>('srv.staff', []);
+    if (all.some((x) => x.email === s.email.toLowerCase())) throw new Error('A user with this email already exists');
+    if (s.password.length < 8) throw new Error('Password must be at least 8 characters');
+    await kvSet('srv.staff', [...all, { userId: crypto.randomUUID(), name: s.name, email: s.email.toLowerCase(), role: s.role }]);
+  },
+  async removeStaff(userId) {
+    const me = await kvGet<Session | null>('srv.session', null);
+    const all = await kvGet<StaffMember[]>('srv.staff', []);
+    if (userId === 'me' || all.find((x) => x.userId === userId)?.email === me?.email) throw new Error('You cannot remove yourself');
+    await kvSet('srv.staff', all.filter((x) => x.userId !== userId));
+  },
+  async fetchAllRegistrations() {
+    return (await kvGet<Registration[]>('srv.regs', [])).map(strip);
+  },
+};
