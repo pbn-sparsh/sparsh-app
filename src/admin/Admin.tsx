@@ -3,6 +3,7 @@ import { backend } from '../backend';
 import type { Session } from '../model';
 import Dashboard from './Dashboard';
 import Entries from './Entries';
+import Guests from './Guests';
 import Scan from './Scan';
 import Volunteers from './Volunteers';
 import Walkin from './Walkin';
@@ -38,7 +39,7 @@ function Login({ onDone }: { onDone: (s: Session) => void }) {
   );
 }
 
-type Tab = 'scan' | 'entries' | 'walkin' | 'dash' | 'staff';
+type Tab = 'scan' | 'entries' | 'walkin' | 'dash' | 'guests' | 'staff';
 
 function Desk({ session, onOut }: { session: Session; onOut: () => void }) {
   const gate = useGate();
@@ -66,6 +67,7 @@ function Desk({ session, onOut }: { session: Session; onOut: () => void }) {
         <button className={tab === 'entries' ? 'on' : ''} onClick={() => setTab('entries')}>Entries</button>
         <button className={tab === 'walkin' ? 'on' : ''} onClick={() => setTab('walkin')}>Walk-in</button>
         {session.role === 'super' && <button className={tab === 'dash' ? 'on' : ''} onClick={() => setTab('dash')}>Dashboard</button>}
+        {session.role === 'super' && <button className={tab === 'guests' ? 'on' : ''} onClick={() => setTab('guests')}>Guests</button>}
         {session.role === 'super' && <button className={tab === 'staff' ? 'on' : ''} onClick={() => setTab('staff')}>Volunteers</button>}
       </nav>
       <main className="wrap">
@@ -89,6 +91,7 @@ function Desk({ session, onOut }: { session: Session; onOut: () => void }) {
         {tab === 'entries' && s && <Entries gate={gate} />}
         {tab === 'walkin' && s && <Walkin gate={gate} />}
         {tab === 'dash' && <Dashboard online={gate.online} />}
+        {tab === 'guests' && session.role === 'super' && <Guests />}
         {tab === 'staff' && session.role === 'super' && <Volunteers me={session.email} />}
       </main>
     </>

@@ -87,6 +87,10 @@ export const localBackend: Backend = {
     if (userId === 'me' || all.find((x) => x.userId === userId)?.email === me?.email) throw new Error('You cannot remove yourself');
     await kvSet('srv.staff', all.filter((x) => x.userId !== userId));
   },
+  async fetchGuestDetail(id) {
+    const r = (await kvGet<Registration[]>('srv.regs', [])).find((x) => x.id === id);
+    return { photo: r?.photo ?? '', email: r?.email ?? '' };
+  },
   async fetchAllRegistrations() {
     return (await kvGet<Registration[]>('srv.regs', [])).map(strip);
   },

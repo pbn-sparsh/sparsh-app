@@ -21,6 +21,8 @@ export interface Backend {
   // super admin only
   fetchDevices(): Promise<DeviceStatus[]>;
   fetchAllRegistrations(): Promise<GateGuest[]>;
+  /** Full-size photo and email of one guest (not part of the cached gate list). */
+  fetchGuestDetail(id: string): Promise<{ photo: string; email: string }>;
   /** Asks the server to (re)send WhatsApp messages that are pending or failed. */
   sendPendingWhatsApp(): Promise<{ sent: number; failed: number; skipped: number }>;
 

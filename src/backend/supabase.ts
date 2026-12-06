@@ -193,6 +193,11 @@ export const supabaseBackend: Backend = {
   async removeStaff(userId) {
     await callStaff({ action: 'remove', userId });
   },
+  async fetchGuestDetail(id) {
+    const { data, error } = await sb().from('registrations').select('photo,email').eq('id', id).single();
+    if (error) throw error;
+    return { photo: data.photo ?? '', email: data.email ?? '' };
+  },
   async fetchAllRegistrations() {
     return (await fetchAll('registrations', GUEST_COLS)).map(toGuest);
   },

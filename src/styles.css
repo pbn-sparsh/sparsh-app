@@ -33,7 +33,7 @@ body {
 .hero { text-align: center; padding: 30px 16px 6px; color: var(--cream); }
 .hero img { max-width: min(300px, 78%); height: auto; filter: drop-shadow(0 6px 20px rgba(0, 0, 0, 0.35)); }
 .hero p { margin: 6px 0 0; font-size: 0.9rem; letter-spacing: 0.04em; opacity: 0.9; }
-.wrap { max-width: 600px; margin: 0 auto; padding: 14px 16px 56px; display: grid; gap: 16px; }
+.wrap { max-width: 600px; margin: 0 auto; padding: 14px 16px 56px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .wrap.narrow { padding-top: 60px; }
 .card {
   background: var(--paper);
@@ -59,7 +59,7 @@ h3 { margin: 16px 0 6px; font-size: 1.05rem; color: var(--maroon-800); }
 
 .field { display: block; margin-bottom: 15px; }
 .field.inline { display: flex; align-items: center; gap: 10px; margin: 10px 0 0; }
-.field.inline input { flex: 1; }
+.field.inline input { flex: 1; min-width: 0; }
 .field-label { display: block; font-size: 0.88rem; font-weight: 600; margin-bottom: 6px; color: var(--ink); }
 input:not([type='checkbox']), select, textarea {
   width: 100%; font: inherit; color: var(--ink); background: #fff;
@@ -126,8 +126,8 @@ dd { margin: 0; overflow-wrap: anywhere; font-weight: 500; }
 .bar-right { display: flex; align-items: center; gap: 10px; }
 .pill { font-size: 0.78rem; font-weight: 700; padding: 5px 11px; border-radius: 999px; }
 .pill.ok { background: #d9f3e5; color: var(--ok); } .pill.warn { background: #fdecc8; color: var(--warn); } .pill.bad { background: #fde1de; color: var(--danger); }
-.tabs { display: flex; gap: 6px; max-width: 600px; margin: 12px auto 0; padding: 0 16px; }
-.tabs button { flex: 1; font: inherit; font-weight: 700; padding: 11px; border-radius: 14px; border: 1px solid rgba(212, 175, 55, 0.4); background: rgba(42, 5, 16, 0.55); color: var(--cream); cursor: pointer; }
+.tabs { display: flex; gap: 6px; max-width: 600px; margin: 12px auto 0; padding: 0 16px; overflow-x: auto; }
+.tabs button { flex: 1 0 auto; font: inherit; font-weight: 700; padding: 11px; border-radius: 14px; border: 1px solid rgba(212, 175, 55, 0.4); background: rgba(42, 5, 16, 0.55); color: var(--cream); cursor: pointer; }
 .tabs button.on { background: linear-gradient(180deg, var(--gold-300), var(--gold-500)); color: var(--maroon-900); border-color: transparent; }
 .readiness { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .camera { position: relative; border-radius: 18px; overflow: hidden; background: #000; aspect-ratio: 1; margin-bottom: 12px; }
@@ -163,11 +163,15 @@ dd { margin: 0; overflow-wrap: anywhere; font-weight: 500; }
 .bar-a { background: rgba(212, 175, 55, 0.55); } .bar-b { background: var(--maroon-700); height: 6px !important; top: 4px !important; bottom: auto !important; }
 .bar-num { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
 
-.seg { display: flex; gap: 6px; margin: 4px 0 12px; }
-.seg button { flex: 1; font: inherit; font-weight: 700; padding: 10px; border-radius: 12px; border: 1.5px solid rgba(122, 26, 44, 0.2); background: #fff; color: var(--maroon-800); cursor: pointer; }
+.seg { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 12px; }
+.seg button { flex: 1 1 auto; font: inherit; font-weight: 700; padding: 10px; border-radius: 12px; border: 1.5px solid rgba(122, 26, 44, 0.2); background: #fff; color: var(--maroon-800); cursor: pointer; }
 .seg button.on { background: var(--maroon-800); color: var(--gold-300); border-color: transparent; }
 .person-row { display: flex; gap: 10px; align-items: center; min-width: 0; }
 .person-row img, .avatar-s { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; flex: none; border: 2px solid var(--gold-500); }
 .avatar-s { display: grid; place-items: center; background: var(--maroon-700); color: #fff; font-style: normal; font-weight: 800; }
 .person-row small { display: block; color: var(--muted); font-size: 0.76rem; }
 .tags { display: flex; flex-direction: column; gap: 4px; align-items: flex-end; }
+
+.kv { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 0.9rem; }
+.kv td { padding: 6px 4px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.kv td:first-child { color: var(--muted); width: 32%; }

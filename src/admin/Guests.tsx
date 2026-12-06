@@ -1,0 +1,143 @@
+import { useEffect, useMemo, useState } from 'react';
+import { backend } from '../backend';
+import { CHAPTERS } from '../chapters';
+import type { GateGuest } from '../model';
+import { qrDataUrl } from '../pass';
+
+const PAGE = 50;
+const chapterName = (id: string) => CHAPTERS.find((c) => c.id === id)?.name ?? id;
+const cityOf = (id: string) => CHAPTERS.find((c) => c.id === id)?.city ?? '';
+const when = (iso: string) => new Date(iso).toLocaleString([], { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+type Att = 'all' | 'yes' | 'no';
+type Wa = 'all' | 'sent' | 'failed' | 'pending';
+const waOf = (g: GateGuest): Wa => (g.waStatus === 'sent' ? 'sent' : g.waStatus === 'failed' ? 'failed' : 'pending');
+
+function csvCell(v: string | number) {
+  const s = String(v);
+  return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+function downloadCsv(rows: GateGuest[]) {
+  const head = ['Code', 'Name', 'Phone', 'Chapter', 'City', 'Company', 'Attending', 'Adults', 'Kids', 'Jain', 'Regular', 'Special', 'Source', 'Registered at', 'WhatsApp', 'WhatsApp error'];
+  const lines = rows.map((g) => [
+    g.code, g.fullName, g.phone, chapterName(g.chapterId), cityOf(g.chapterId), g.company, g.attending ? 'Yes' : 'No', g.adults, g.kids, g.jain,
+    g.adults + g.kids - g.jain, g.special, g.source, g.createdAt, g.waStatus ?? 'pending', g.waError ?? '',
+  ].map(csvCell).join(','));
+  // BOM so Excel reads Gujarati names correctly
+  const blob = new Blob(['﻿' + [head.join(','), ...lines].join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `sparsh-2027-guests-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+function Detail({ g, onClose }: { g: GateGuest; onClose: () => void }) {
+  const [more, setMore] = useState<{ photo: string; email: string } | null>(null);
+  const [qr, setQr] = useState('');
+  useEffect(() => {
+    backend!.fetchGuestDetail(g.id).then(setMore, () => setMore({ photo: '', email: '' }));
+    qrDataUrl(g.code, 240).then(setQr);
+  }, [g.id, g.code]);
+  const photo = more?.photo || g.thumb;
+  return (
+    <section className="card">
+      <div className="person-row">
+        {photo ? <img src={photo} alt="" style={{ width: 88, height: 88 }} /> : <div className="avatar-s" />}
+        <div>
+          <strong>{g.fullName}</strong>
+          <small>{chapterName(g.chapterId)}{g.company ? ' · ' + g.company : ''}</small>
+        </div>
+      </div>
+      <table className="kv">
+        <tbody>
+          <tr><td>Phone</td><td>{g.phone}</td></tr>
+          <tr><td>Email</td><td>{more ? more.email || '—' : '…'}</td></tr>
+          <tr><td>City</td><td>{cityOf(g.chapterId)}</td></tr>
+          <tr><td>Attending</td><td>{g.attending ? `Yes · ${g.adults} adults, ${g.kids} kids` : 'No (declined)'}</td></tr>
+          {g.attending && <tr><td>Food</td><td>{g.jain} Jain · {g.adults + g.kids - g.jain} Regular</td></tr>}
+          <tr><td>Special</td><td>{g.special || '—'}</td></tr>
+          <tr><td>Source</td><td>{g.source === 'walkin' ? 'Walk-in' : 'Online'} · {when(g.createdAt)}</td></tr>
+          <tr><td>WhatsApp</td><td>{g.waStatus ?? 'pending'}{g.waError ? ' — ' + g.waError : ''}</td></tr>
+          <tr><td>Code</td><td>{g.code}</td></tr>
+        </tbody>
+      </table>
+      {qr && <img src={qr} alt={g.code} width={160} height={160} style={{ display: 'block', margin: '10px auto' }} />}
+      <button className="btn ghost block" onClick={onClose}>Back to list</button>
+    </section>
+  );
+}
+
+export default function Guests() {
+  const [all, setAll] = useState<GateGuest[] | null>(null);
+  const [err, setErr] = useState('');
+  const [q, setQ] = useState('');
+  const [chapter, setChapter] = useState('');
+  const [att, setAtt] = useState<Att>('all');
+  const [wa, setWa] = useState<Wa>('all');
+  const [limit, setLimit] = useState(PAGE);
+  const [open, setOpen] = useState<GateGuest | null>(null);
+
+  const load = () => {
+    setErr('');
+    backend!.fetchAllRegistrations().then((r) => setAll(r.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))), () => setErr('Could not load the list (needs internet).'));
+  };
+  useEffect(load, []);
+
+  const rows = useMemo(() => {
+    const t = q.trim().toLowerCase();
+    return (all ?? []).filter(
+      (g) =>
+        (!chapter || g.chapterId === chapter) &&
+        (att === 'all' || (att === 'yes') === g.attending) &&
+        (wa === 'all' || waOf(g) === wa) &&
+        (!t || g.fullName.toLowerCase().includes(t) || g.phone.includes(t) || g.code.toLowerCase().includes(t) || g.company.toLowerCase().includes(t)),
+    );
+  }, [all, q, chapter, att, wa]);
+
+  if (open) return <Detail g={open} onClose={() => setOpen(null)} />;
+  const people = rows.filter((g) => g.attending).reduce((n, g) => n + g.adults + g.kids, 0);
+
+  return (
+    <section className="card">
+      <h2>Guests {all && <span className="muted small">({rows.length} of {all.length} · {people} people attending)</span>}</h2>
+      <label className="field"><span className="field-label">Search name, phone, code, company</span><input value={q} onChange={(e) => { setQ(e.target.value); setLimit(PAGE); }} /></label>
+      <label className="field">
+        <span className="field-label">Chapter</span>
+        <select value={chapter} onChange={(e) => { setChapter(e.target.value); setLimit(PAGE); }}>
+          <option value="">All chapters</option>
+          {CHAPTERS.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </select>
+      </label>
+      <div className="seg">
+        {(['all', 'yes', 'no'] as Att[]).map((v) => <button key={v} className={att === v ? 'on' : ''} onClick={() => setAtt(v)}>{v === 'all' ? 'All' : v === 'yes' ? 'Attending' : 'Declined'}</button>)}
+      </div>
+      <div className="seg">
+        {(['all', 'sent', 'pending', 'failed'] as Wa[]).map((v) => <button key={v} className={wa === v ? 'on' : ''} onClick={() => setWa(v)}>{v === 'all' ? 'WhatsApp: all' : v}</button>)}
+      </div>
+      <div className="seg">
+        <button onClick={load}>Refresh</button>
+        <button disabled={!rows.length} onClick={() => downloadCsv(rows)}>Download CSV ({rows.length})</button>
+      </div>
+      {err && <p className="error">{err}</p>}
+      {!all && !err && <p className="muted">Loading…</p>}
+      <ul className="list">
+        {rows.slice(0, limit).map((g) => (
+          <li key={g.id}>
+            <button onClick={() => setOpen(g)}>
+              <span className="person-row">
+                {g.thumb ? <img src={g.thumb} alt="" /> : <span className="avatar-s" />}
+                <span>
+                  {g.fullName}
+                  <small>{chapterName(g.chapterId)} · {g.phone}</small>
+                  <small>{g.attending ? `${g.adults}A + ${g.kids}K · ${g.jain} Jain` : 'Declined'}{g.source === 'walkin' ? ' · walk-in' : ''} · WA {g.waStatus ?? 'pending'}</small>
+                </span>
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {rows.length > limit && <button className="btn ghost block" onClick={() => setLimit(limit + PAGE)}>Show more</button>}
+    </section>
+  );
+}
