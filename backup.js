@@ -11,7 +11,7 @@
 (function (global) {
   'use strict';
 
-  var GOOGLE_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzt6Vnf_fR-q1mFG2NXqwg7b2Qq_vy435cGwIdIKnYvssQMqISPt_j3cqc_x2wfLwP9lA/exec';
+  var GOOGLE_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbylIc5Ai1x2SBwZuKMH48UdEPOiR5XdCEUHeWlQkfSfGOIBNdAa5Z-nvAJmt7QvteeZ/exec';
   var BACKUP_KEY = 'sparsh2027-backup';
 
   function configured() {
