@@ -6,12 +6,10 @@ import EventCard from './EventCard';
 import FamilyStep from './FamilyStep';
 import { childCount, childList, companionLabel, emptyDetails, type Details } from './family';
 import FindPass from './FindPass';
-import { dropPass, passUrl, savePass } from './myPass';
-import { isInstalled, promptInstall } from './install';
+import { dropPass, savePass } from './myPass';
 import AreaPicker from './AreaPicker';
 import { keepArea } from './areas';
 import PhotoCropper from './PhotoCropper';
-import { passBlob, savePassBlob } from './pass';
 import { backend, DuplicateError, DuplicatePersonError, EditClosedError, RateLimitError } from './backend';
 import { clearDraft, loadDraft, saveDraft } from './storage';
 import type { FormData, Registration } from './types';
@@ -95,22 +93,6 @@ function SuggestionBox() {
   );
 }
 
-function Pass({ reg, onReady }: { reg: Registration; onReady: (b: Blob) => void }) {
-  const [url, setUrl] = useState('');
-  useEffect(() => {
-    passBlob(reg).then((b) => {
-      onReady(b);
-      setUrl(URL.createObjectURL(b));
-    });
-  }, [reg, onReady]);
-  return url ? <img className="pass" src={url} alt={`Sparsh 2027 pass: ${reg.fullName}, ${reg.code}`} /> : <p className="muted">…</p>;
-}
-
-// Android: opens the phone's own install box right here. iPhone and others have none, so the pass page shows the steps.
-async function addHome(code: string) {
-  if (!(await promptInstall())) location.assign(passUrl(code, true));
-}
-
 export default function App() {
   const initial = loadDraft();
   const [form, setForm] = useState<FormData>(initial.form);
@@ -120,7 +102,6 @@ export default function App() {
   const [submitError, setSubmitError] = useState('');
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<Registration | null>(null);
-  const [fileBlob, setFileBlob] = useState<Blob | null>(null);
 
   useEffect(() => {
     if (!done) saveDraft(form, step);
@@ -223,6 +204,8 @@ export default function App() {
       const reg = await (data.editCode ? backend.updateResponse(data) : backend.submitRegistration(data));
       clearDraft();
       await (reg.attending ? savePass(reg) : dropPass(reg.code)).catch(() => {});
+      // Straight to the pass page: a real page load, because only there can an iPhone keep the pass on the Home Screen.
+      if (reg.attending) return location.assign(`/pass?new=${data.editCode ? 'updated' : 'done'}#${reg.code}`);
       setDone(reg);
       setStep(5);
     } catch (err) {
@@ -344,7 +327,7 @@ export default function App() {
                 {!declined && (
                   <>
                     <Field label={T.address + ' *'} error={errors.address}>
-                      <textarea value={form.address ?? ''} maxLength={300} autoComplete="street-address" rows={3} onChange={(e) => set('address', e.target.value)} />
+                      <textarea value={form.address ?? ''} maxLength={300} autoComplete="street-address" rows={3} placeholder={T.addressHint} onChange={(e) => set('address', e.target.value)} />
                     </Field>
                     <AreaPicker label={T.area + ' *'} city={chapter?.city} value={form.area ?? ''} error={errors.area} onChange={(v) => set('area', v)} />
                     <Field label={T.company}>
@@ -418,17 +401,10 @@ export default function App() {
         )}
 
         {step === 5 && done && (
+          // only for someone who cannot come: the others go to their pass page
           <section className="card" aria-live="polite">
-            <h2>{done.editCode ? T.updated : done.attending ? T.thanksYes : T.thanksNo}</h2>
-            {done.attending && (
-              <>
-                <Pass reg={done} onReady={setFileBlob} />
-                <p className="muted">{T.passHint} {T.changeNote}</p>
-                <button type="button" className="btn gold block" onClick={() => fileBlob && savePassBlob(done.code, fileBlob)} disabled={!fileBlob}>{T.passDownload}</button>
-                {!isInstalled() && <button type="button" className="btn maroon block" onClick={() => addHome(done.code)}>{T.addHome}</button>}
-              </>
-            )}
-            {!done.attending && <p className="muted">{T.changeNote}</p>}
+            <h2>{done.editCode ? T.updated : T.thanksNo}</h2>
+            <p className="muted">{T.changeNote}</p>
             <button type="button" className="btn ghost block" onClick={again}>{T.newOne}</button>
           </section>
         )}

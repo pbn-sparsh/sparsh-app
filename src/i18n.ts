@@ -23,6 +23,7 @@ export const T = {
   checkAbove: 'Please fill the required details above.',
   declineTitle: 'Enter your WhatsApp number',
   address: 'Home Address',
+  addressHint: 'Full address: house no., society, road, landmark, pincode',
   area: 'Select Area',
   areaSearch: 'Type to search your area',
   areaOwn: 'Not in the list. What you typed will be used.',

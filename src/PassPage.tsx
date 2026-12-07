@@ -11,8 +11,8 @@ export default function PassPage() {
   const [pass, setPass] = useState<PassData | null>(null);
   const [image, setImage] = useState('');
   const [file, setFile] = useState<Blob | null>(null);
-  // came here by tapping "Add Pass to Home Screen" (read now: the address is tidied once the pass shows)
-  const [asked] = useState(() => new URLSearchParams(location.search).has('add'));
+  // just registered or just edited (read now: the address is tidied once the pass shows)
+  const [fresh] = useState(() => new URLSearchParams(location.search).get('new'));
   const [state, setState] = useState<'loading' | 'ok' | 'none' | 'offline'>('loading');
 
   useEffect(() => {
@@ -36,13 +36,13 @@ export default function PassPage() {
       if (!backend || !navigator.onLine) return saved ? undefined : setState('offline');
       // refresh quietly: the team may have corrected the counts, or removed the registration
       try {
-        const fresh = await backend.passByCode(code);
-        if (!fresh) {
+        const latest = await backend.passByCode(code);
+        if (!latest) {
           await dropPass(code);
           if (live) setState('none');
         } else {
-          await savePass(fresh);
-          if (JSON.stringify(fresh) !== JSON.stringify(saved)) await show(fresh);
+          await savePass(latest);
+          if (JSON.stringify(latest) !== JSON.stringify(saved)) await show(latest);
         }
       } catch {
         if (!saved && live) setState('offline');
@@ -65,10 +65,11 @@ export default function PassPage() {
           {state === 'none' && <p className="alert warn">{T.passMissing}</p>}
           {state === 'ok' && pass && (
             <>
+              {fresh && <h2>{fresh === 'updated' ? T.updated : T.thanksYes}</h2>}
               <img className="pass" src={image} alt={`Sparsh 2027 pass: ${pass.fullName}, ${pass.code}`} />
-              <p className="muted small">{T.passHint} {T.passOffline}</p>
+              <p className="muted small">{T.passHint} {T.passOffline}{fresh && ` ${T.changeNote}`}</p>
               <button type="button" className="btn gold block" onClick={() => file && savePassBlob(pass.code, file)} disabled={!file}>{T.passDownload}</button>
-              <InstallButton label={T.addHome} hint={T.passAfterAdd} storageKey="sparsh2027.hideInstallPass" asked={asked} />
+              <InstallButton label={T.addHome} hint={T.passAfterAdd} storageKey="sparsh2027.hideInstallPass" />
             </>
           )}
           <a className="link center" href="/">{T.backHome}</a>

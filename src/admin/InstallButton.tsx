@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { isInstalled, isIos, promptInstall } from '../install';
 
 
@@ -7,22 +7,12 @@ interface Props {
   /** What to do after adding, on iPhone. */
   hint?: string;
   storageKey?: string;
-  /** The person already tapped "Add to Home Screen" on the page before: do not make them tap it again. */
-  asked?: boolean;
 }
 
-export default function InstallButton({ label, hint = 'Then open Sparsh from the Home Screen icon, sign in once and check the guest list.', storageKey = 'sparsh2027.hideInstall', asked = false }: Props) {
+export default function InstallButton({ label, hint = 'Then open Sparsh from the Home Screen icon, sign in once and check the guest list.', storageKey = 'sparsh2027.hideInstall' }: Props) {
   // Safari cannot tell a page that it was added to the Home Screen, so the person can put the button away.
-  // iPhone: show the steps at once. Android needs a tap on this page before it can open its install dialog.
-  const [help, setHelp] = useState(() => asked && isIos());
-  const [hidden, setHidden] = useState(() => !asked && localStorage.getItem(storageKey) === '1');
-  const box = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!asked) return;
-    // after the pass picture above has taken its place
-    const t = setTimeout(() => box.current?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 300);
-    return () => clearTimeout(t);
-  }, [asked]);
+  const [help, setHelp] = useState(false);
+  const [hidden, setHidden] = useState(() => localStorage.getItem(storageKey) === '1');
   if (hidden || isInstalled()) return null;
   async function go() {
     // iPhone has no install dialog a page can open, so it gets the two steps instead
@@ -30,7 +20,7 @@ export default function InstallButton({ label, hint = 'Then open Sparsh from the
   }
   const ios = isIos();
   return (
-    <div className="install" ref={box}>
+    <div className="install">
       <button type="button" className="btn gold block" onClick={go}>{label ?? (ios ? 'Add to Home Screen' : 'Install app on this phone')}</button>
       {help &&
         (ios ? (
