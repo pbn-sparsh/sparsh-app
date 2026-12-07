@@ -56,7 +56,7 @@ export const T = {
   attendTitle: 'Will you be attending Sparsh 2027?',
   attendYes: 'Yes, I will attend',
   attendYesSub: 'Next',
-  attendNo: "Sorry, I can't make it",
+  attendNo: "Sorry, I can't attend",
   attendNoSub: 'Your response will be submitted',
   total: 'Total Persons',
   food: 'Food Preference',
