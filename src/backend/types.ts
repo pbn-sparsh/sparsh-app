@@ -1,5 +1,5 @@
 import type { DeviceStatus, Entry, GateGuest, Session, StaffMember, GuestPatch, GuestStamp, Suggestion } from '../model';
-import type { FormData, Registration } from '../types';
+import type { FormData, PassData, Registration } from '../types';
 
 export interface Backend {
   mode: 'local' | 'supabase';
@@ -8,6 +8,12 @@ export interface Backend {
   sendSuggestion(name: string, text: string): Promise<void>;
   /** Whether this 10 digit number already has an online registration. */
   isRegistered(phone: string): Promise<boolean>;
+
+  /** Totals shown on the form: people attending (adults + kids) and registrations. */
+  eventStats(): Promise<{ people: number; families: number }>;
+  /** A registered guest's own pass: by number and chapter, or by the secret pass code. */
+  findPass(phone: string, chapterId: string): Promise<PassData | null>;
+  passByCode(code: string): Promise<PassData | null>;
 
   getSession(): Promise<Session | null>;
   signIn(email: string, password: string): Promise<Session>;

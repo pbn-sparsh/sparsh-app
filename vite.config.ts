@@ -13,7 +13,7 @@ export default defineConfig({
       registerType: 'autoUpdate',
       manifest: false, // public/manifest.webmanifest and public/admin.webmanifest, linked by index.html
       workbox: {
-        globPatterns: ['**/*.{js,css,html,woff2,png,jpg,webmanifest}'],
+        globPatterns: ['**/*.{js,css,html,woff2,png,jpg,svg,webmanifest}'],
         globIgnores: ['images/og-sparsh.jpg'], // only link previews use it
         navigateFallback: '/index.html',
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,

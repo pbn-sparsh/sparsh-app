@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { CHAPTERS } from './chapters';
 import { T } from './i18n';
+import EventCard from './EventCard';
+import FindPass from './FindPass';
+import { passUrl, savePass } from './myPass';
 import PhotoCropper from './PhotoCropper';
 import { downloadPass, passDataUrl } from './pass';
 import { backend, DuplicateError, RateLimitError } from './backend';
@@ -171,6 +174,7 @@ export default function App() {
       if (!backend) throw new Error('not configured');
       const reg = await backend.submitRegistration({ ...f, phone: normalizePhone(f.phone), fullName: f.fullName.trim() });
       clearDraft();
+      if (reg.attending) await savePass(reg).catch(() => {});
       setDone(reg);
       setStep(5);
     } catch (err) {
@@ -198,11 +202,18 @@ export default function App() {
   return (
     <>
       <header className="hero">
+        <img className="pbn" src="/images/pbn-logo.svg" alt="PBN – Patel Business Network" width={1057} height={244} />
         <img src="/images/logo.png" alt="Sparsh 2027" />
         <p>{T.eventLine}</p>
       </header>
       <main className="wrap">
         {!backend && <p className="alert bad">Backend is not configured (missing Supabase keys).</p>}
+        {step === 1 && (
+          <>
+            <EventCard />
+            <FindPass />
+          </>
+        )}
         {step < 5 && (
           <section className="card">
             <div className="progress" aria-hidden>
@@ -341,6 +352,7 @@ export default function App() {
                 <Pass reg={done} />
                 <p className="muted">{T.passHint} {T.changeNote}</p>
                 <button type="button" className="btn gold block" onClick={() => downloadPass(done)}>{T.passDownload}</button>
+                <a className="btn maroon block as-link" href={passUrl(done.code)}>📲 {T.addHome}</a>
               </>
             )}
             {!done.attending && <p className="muted">{T.changeNote}</p>}

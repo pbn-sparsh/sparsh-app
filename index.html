@@ -25,11 +25,23 @@
       // iPhone does not notice one that is swapped later, and then the icon opens the guest form.
       (function () {
         var desk = /^\/admin\/?$/.test(location.pathname);
-        var link = document.createElement('link');
-        link.rel = 'manifest';
-        link.href = desk ? '/admin.webmanifest' : '/manifest.webmanifest';
-        document.head.appendChild(link);
+        var pass = /^\/pass\/?$/.test(location.pathname);
+        var ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+        function add(tag, attrs) {
+          var el = document.createElement(tag);
+          for (var k in attrs) el.setAttribute(k, attrs[k]);
+          document.head.appendChild(el);
+        }
+        if (pass && ios) {
+          // No manifest here on purpose: the iPhone icon then keeps the full address with the pass code,
+          // which matters because the icon does not share Safari's storage.
+          add('meta', { name: 'apple-mobile-web-app-capable', content: 'yes' });
+          add('meta', { name: 'apple-mobile-web-app-title', content: 'Sparsh Pass' });
+        } else {
+          add('link', { rel: 'manifest', href: desk ? '/admin.webmanifest' : pass ? '/pass.webmanifest' : '/manifest.webmanifest' });
+        }
         if (desk) document.title = 'Sparsh Desk';
+        if (pass) document.title = 'Sparsh Pass';
       })();
     </script>
   </head>

@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { DeviceStatus, Entry, GateGuest, Session, StaffMember, Suggestion } from '../model';
-import type { FormData, Registration } from '../types';
+import type { FormData, PassData, Registration } from '../types';
 import { DuplicateError, RateLimitError, type Backend } from './types';
 
 const url = import.meta.env.VITE_SUPABASE_URL as string;
@@ -47,6 +47,9 @@ const toEntry = (r: any): Entry => ({
   gateName: r.gate_name ?? '',
   byName: r.by_name ?? '',
 });
+
+const toPass = (r: any): PassData | null =>
+  r ? { code: r.code, fullName: r.full_name, chapterId: r.chapter_id, adults: r.adults, kids: r.kids, photo: r.photo ?? '' } : null;
 
 async function fetchAll(table: string, cols: string): Promise<any[]> {
   // PostgREST caps a response at 1000 rows by default; page through it.
@@ -149,6 +152,24 @@ export const supabaseBackend: Backend = {
   async sendSuggestion(name, text) {
     const { error } = await sb().from('suggestions').insert({ name, text });
     if (error) throw error;
+  },
+  async eventStats() {
+    const { data, error } = await sb().rpc('event_stats');
+    if (error) throw error;
+    return { people: Number(data.people), families: Number(data.families) };
+  },
+  async findPass(phone, chapterId) {
+    const { data, error } = await sb().rpc('find_pass', { p_phone: phone, p_chapter: chapterId });
+    if (error) {
+      if (/rate_limited/.test(error.message)) throw new RateLimitError();
+      throw error;
+    }
+    return toPass(data);
+  },
+  async passByCode(code) {
+    const { data, error } = await sb().rpc('pass_by_code', { p_code: code });
+    if (error) throw error;
+    return toPass(data);
   },
   getSession: role,
   async signIn(email, password) {

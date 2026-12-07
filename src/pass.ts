@@ -1,5 +1,5 @@
 import QRCode from 'qrcode';
-import type { Registration } from './types';
+import type { PassData } from './types';
 import { CHAPTERS } from './chapters';
 import { CARD, cardSvg, type Weight } from '../supabase/functions/send-whatsapp/card';
 
@@ -19,7 +19,7 @@ function load(src: string): Promise<HTMLImageElement> {
 const FAMILY = "'Plus Jakarta Sans Variable', 'Noto Sans Gujarati', sans-serif";
 
 /** The invitation pass as a PNG data URL: same design as the WhatsApp image (card.ts). */
-export async function passDataUrl(reg: Registration): Promise<string> {
+export async function passDataUrl(reg: PassData): Promise<string> {
   const lines: { body: string; y: number; size: number; fill: string; weight: Weight; spacing: number }[] = [];
   const chapter = CHAPTERS.find((c) => c.id === reg.chapterId)?.name ?? '';
   const qr = QRCode.create(reg.code, { errorCorrectionLevel: 'M' });
@@ -67,7 +67,7 @@ export async function passDataUrl(reg: Registration): Promise<string> {
   return c.toDataURL('image/png');
 }
 
-export async function downloadPass(reg: Registration) {
+export async function downloadPass(reg: PassData) {
   const a = document.createElement('a');
   a.download = `sparsh-2027-${reg.code}.png`;
   a.href = await passDataUrl(reg);

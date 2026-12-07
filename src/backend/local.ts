@@ -34,6 +34,16 @@ export const localBackend: Backend = {
     const all = await kvGet<unknown[]>('srv.sugg', []);
     await kvSet('srv.sugg', [...all, { id: crypto.randomUUID(), name, text, createdAt: new Date().toISOString() }]);
   },
+  async eventStats() {
+    const all = (await kvGet<Registration[]>('srv.regs', [])).filter((r) => r.attending);
+    return { people: all.reduce((n, r) => n + r.adults + r.kids, 0), families: all.length };
+  },
+  async findPass(phone, chapterId) {
+    return (await kvGet<Registration[]>('srv.regs', [])).find((r) => r.attending && r.phone === phone && r.chapterId === chapterId) ?? null;
+  },
+  async passByCode(code) {
+    return (await kvGet<Registration[]>('srv.regs', [])).find((r) => r.attending && r.code === code) ?? null;
+  },
   async getSession() {
     return kvGet<Session | null>('srv.session', null);
   },

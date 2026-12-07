@@ -21,6 +21,9 @@ export interface Registration extends FormData {
   source: 'online' | 'walkin';
 }
 
+/** What is needed to draw an entry pass. */
+export type PassData = Pick<Registration, 'code' | 'fullName' | 'chapterId' | 'adults' | 'kids' | 'photo'>;
+
 export const emptyForm = (): FormData => ({
   fullName: '',
   phone: '',
