@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CHAPTERS } from './chapters';
 import { T } from './i18n';
-import { compressImage } from './image';
-import { downloadPass, qrDataUrl } from './pass';
+import PhotoCropper from './PhotoCropper';
+import { downloadPass, passDataUrl } from './pass';
 import { backend, DuplicateError, RateLimitError } from './backend';
 import { clearDraft, loadDraft, saveDraft } from './storage';
 import type { FormData, Registration } from './types';
@@ -93,21 +93,11 @@ function SuggestionBox() {
 }
 
 function Pass({ reg }: { reg: Registration }) {
-  const [qr, setQr] = useState('');
+  const [url, setUrl] = useState('');
   useEffect(() => {
-    qrDataUrl(reg.code).then(setQr);
-  }, [reg.code]);
-  const chapter = CHAPTERS.find((c) => c.id === reg.chapterId);
-  return (
-    <article className="pass">
-      <p className="pass-title">Sparsh 2027</p>
-      {reg.photo && <img className="pass-photo" src={reg.photo} alt="" />}
-      <p className="pass-name">{reg.fullName}</p>
-      <p className="pass-meta">{chapter?.name} · Adults {reg.adults} · Kids {reg.kids}</p>
-      {qr && <img className="pass-qr" src={qr} alt="QR" />}
-      <p className="pass-code">{reg.code}</p>
-    </article>
-  );
+    passDataUrl(reg).then(setUrl);
+  }, [reg]);
+  return url ? <img className="pass" src={url} alt={`Sparsh 2027 pass: ${reg.fullName}, ${reg.code}`} /> : <p className="muted">…</p>;
 }
 
 export default function App() {
@@ -133,16 +123,15 @@ export default function App() {
     setForm((f) => ({ ...f, adults, kids, jain: Math.min(f.jain, adults + kids) }));
   }
 
-  async function onPhoto(file?: File) {
-    if (!file) return;
-    try {
-      const [photo, thumb] = await Promise.all([compressImage(file), compressImage(file, 160, 0.7)]);
-      setForm((f) => ({ ...f, photo, thumb }));
-      setErrors((e) => ({ ...e, photo: undefined }));
-    } catch {
-      setErrors((e) => ({ ...e, photo: T.photoRequired }));
-    }
-  }
+  const [cropFile, setCropFile] = useState<File | null>(null);
+
+  // each new step starts at the top of the page
+  const shown = useRef(step);
+  useEffect(() => {
+    if (shown.current === step) return;
+    shown.current = step;
+    window.scrollTo(0, 0);
+  }, [step]);
 
   function toAttend() {
     const e = validateDetails(form);
@@ -232,7 +221,7 @@ export default function App() {
                     <div className="photo-preview">{form.photo ? <img src={form.photo} alt="" /> : 'Photo'}</div>
                     <label className="btn ghost">
                       {form.photo ? T.photoChange : T.photoPick}
-                      <input type="file" accept="image/*" hidden onChange={(e) => onPhoto(e.target.files?.[0])} />
+                      <input type="file" accept="image/*" hidden onChange={(e) => { setCropFile(e.target.files?.[0] ?? null); e.target.value = ''; }} />
                     </label>
                   </div>
                   {errors.photo && <span className="error">{errors.photo}</span>}
@@ -333,6 +322,18 @@ export default function App() {
         )}
 
         <SuggestionBox />
+        {cropFile && (
+          <PhotoCropper
+            file={cropFile}
+            onCancel={() => setCropFile(null)}
+            onError={() => { setCropFile(null); setErrors((e) => ({ ...e, photo: T.photoRequired })); }}
+            onDone={(photo, thumb) => {
+              setForm((f) => ({ ...f, photo, thumb }));
+              setErrors((e) => ({ ...e, photo: undefined }));
+              setCropFile(null);
+            }}
+          />
+        )}
       </main>
     </>
   );

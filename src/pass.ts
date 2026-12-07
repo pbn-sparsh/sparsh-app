@@ -1,6 +1,7 @@
 import QRCode from 'qrcode';
 import type { Registration } from './types';
 import { CHAPTERS } from './chapters';
+import { CARD, cardSvg, type Weight } from '../supabase/functions/send-whatsapp/card';
 
 export function qrDataUrl(code: string, width = 400): Promise<string> {
   return QRCode.toDataURL(code, { width, margin: 1, color: { dark: '#1a0a2e', light: '#ffffff' } });
@@ -15,63 +16,60 @@ function load(src: string): Promise<HTMLImageElement> {
   });
 }
 
-// Draws the pass card to a PNG and triggers a download.
-export async function downloadPass(reg: Registration) {
-  const W = 800;
-  const H = 1100;
+const FAMILY = "'Plus Jakarta Sans Variable', 'Noto Sans Gujarati', sans-serif";
+
+/** The invitation pass as a PNG data URL: same design as the WhatsApp image (card.ts). */
+export async function passDataUrl(reg: Registration): Promise<string> {
+  const lines: { body: string; y: number; size: number; fill: string; weight: Weight; spacing: number }[] = [];
+  const chapter = CHAPTERS.find((c) => c.id === reg.chapterId)?.name ?? '';
+  const qr = QRCode.create(reg.code, { errorCorrectionLevel: 'M' });
+  // no images and no text inside the SVG: both are painted on the canvas, where web fonts work
+  const svg = cardSvg(
+    { code: reg.code, name: reg.fullName, chapter, adults: reg.adults, kids: reg.kids, photo: reg.photo },
+    qr.modules,
+    (body, y, size, fill, weight, spacing = 0) => {
+      lines.push({ body, y, size, fill, weight, spacing });
+      return '';
+    },
+  );
+  const svgUrl = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+  const [logo, frame, photo] = await Promise.all([
+    load('/images/pass-logo.png'),
+    load(svgUrl),
+    reg.photo ? load(reg.photo) : null,
+    ...lines.map((l) => document.fonts.load(`${l.weight} ${l.size}px ${FAMILY}`, l.body).catch(() => [])),
+  ] as const);
+  URL.revokeObjectURL(svgUrl);
+
   const c = document.createElement('canvas');
-  c.width = W;
-  c.height = H;
+  c.width = CARD.W;
+  c.height = CARD.H;
   const g = c.getContext('2d')!;
-  const bg = g.createLinearGradient(0, 0, 0, H);
-  bg.addColorStop(0, '#5c0e18');
-  bg.addColorStop(1, '#1a0a2e');
-  g.fillStyle = bg;
-  g.fillRect(0, 0, W, H);
-  g.strokeStyle = '#d4af37';
-  g.lineWidth = 4;
-  g.strokeRect(24, 24, W - 48, H - 48);
-
-  g.textAlign = 'center';
-  g.fillStyle = '#e8c547';
-  g.font = '700 54px Georgia, serif';
-  g.fillText('Sparsh 2027', W / 2, 120);
-  g.fillStyle = '#faf6ef';
-  g.font = '24px sans-serif';
-  g.fillText('3 January 2027', W / 2, 160);
-
-  let y = 200;
-  if (reg.photo) {
-    const p = await load(reg.photo);
+  g.drawImage(frame, 0, 0);
+  g.drawImage(logo, CARD.logo.x, CARD.logo.y, CARD.logo.w, CARD.logo.h);
+  if (photo) {
+    const { cx, cy, r } = CARD.photo;
+    const s = Math.max((r * 2) / photo.width, (r * 2) / photo.height);
     g.save();
     g.beginPath();
-    g.arc(W / 2, y + 80, 80, 0, Math.PI * 2);
+    g.arc(cx, cy, r, 0, Math.PI * 2);
     g.clip();
-    const s = Math.max(160 / p.width, 160 / p.height);
-    g.drawImage(p, W / 2 - (p.width * s) / 2, y + 80 - (p.height * s) / 2, p.width * s, p.height * s);
+    g.drawImage(photo, cx - (photo.width * s) / 2, cy - (photo.height * s) / 2, photo.width * s, photo.height * s);
     g.restore();
-    y += 190;
   }
-  g.fillStyle = '#ffffff';
-  g.font = '700 40px sans-serif';
-  g.fillText(reg.fullName, W / 2, y + 30);
-  const chapter = CHAPTERS.find((x) => x.id === reg.chapterId);
-  g.font = '26px sans-serif';
-  g.fillStyle = '#f0d978';
-  g.fillText(chapter ? chapter.name : '', W / 2, y + 72);
-  g.fillStyle = '#faf6ef';
-  g.fillText(`Adults ${reg.adults} · Kids ${reg.kids}`, W / 2, y + 110);
+  g.textAlign = 'center';
+  for (const l of lines) {
+    g.font = `${l.weight} ${l.size}px ${FAMILY}`;
+    g.letterSpacing = l.spacing + 'px';
+    g.fillStyle = l.fill;
+    g.fillText(l.body, CARD.W / 2, l.y, 760);
+  }
+  return c.toDataURL('image/png');
+}
 
-  const qr = await load(await qrDataUrl(reg.code, 420));
-  g.fillStyle = '#ffffff';
-  g.fillRect(W / 2 - 235, y + 140, 470, 470);
-  g.drawImage(qr, W / 2 - 210, y + 165, 420, 420);
-  g.fillStyle = '#ffffff';
-  g.font = '700 34px monospace';
-  g.fillText(reg.code, W / 2, y + 665);
-
+export async function downloadPass(reg: Registration) {
   const a = document.createElement('a');
   a.download = `sparsh-2027-${reg.code}.png`;
-  a.href = c.toDataURL('image/png');
+  a.href = await passDataUrl(reg);
   a.click();
 }

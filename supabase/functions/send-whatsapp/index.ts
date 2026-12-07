@@ -12,7 +12,7 @@
 //           WA_BODY_VARS: body variables as name:field pairs, e.g. contact_name:fullName (fields: fullName, chapter, adults, kids, code)
 //           WA_NAMED_PARAMS: 'true' (default) sends parameter_name for each variable; 'false' sends them positionally
 import { createClient } from '@supabase/supabase-js';
-import { buildPassPng } from './pass.ts';
+import { buildPassPng, renderCard } from './pass.ts';
 
 const env = (k: string, d = '') => Deno.env.get(k) ?? d;
 const sb = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false } });
@@ -103,7 +103,16 @@ async function sendOne(id: string): Promise<'sent' | 'failed' | 'skipped'> {
     } else {
       const tpl = env('WA_TEMPLATE_ATTENDING');
       if (!tpl) return await fail('WA_TEMPLATE_ATTENDING is not set');
-      const png = buildPassPng(claimed.code);
+      let png: Uint8Array;
+      try {
+        png = await renderCard({
+          code: claimed.code, name: claimed.full_name, chapter: CHAPTERS[claimed.chapter_id] ?? claimed.chapter_id,
+          adults: claimed.adults, kids: claimed.kids, photo: claimed.photo ?? '',
+        });
+      } catch (e) {
+        console.error('full pass failed, sending plain QR:', e instanceof Error ? e.message : e);
+        png = buildPassPng(claimed.code);
+      }
       // Unguessable file name: registration id + random token.
       const path = `${claimed.id}-${crypto.randomUUID().replaceAll('-', '')}.png`;
       const up = await sb.storage.from('passes').upload(path, png, { contentType: 'image/png', upsert: true });
@@ -138,10 +147,10 @@ Deno.serve(async (req) => {
       .from('registrations')
       .select('id')
       .or(`wa_status.is.null,wa_status.eq.failed,and(wa_status.eq.sending,wa_updated_at.lt.${cutoff})`)
-      .limit(100);
+      .limit(10); // each pass is rendered here, so keep one request within the CPU limit
     const counts: Record<string, number> = { sent: 0, failed: 0, skipped: 0 };
     for (const r of data ?? []) counts[await sendOne(r.id)]++;
-    return json({ counts, remaining: (data?.length ?? 0) === 100 });
+    return json({ counts, remaining: (data?.length ?? 0) === 10 });
   }
   return json({ error: 'id or sweep required' }, 400);
 });

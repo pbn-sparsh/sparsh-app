@@ -112,13 +112,6 @@ dl { display: grid; grid-template-columns: 38% 1fr; gap: 6px 10px; margin: 0; fo
 dt { color: var(--muted); }
 dd { margin: 0; overflow-wrap: anywhere; font-weight: 500; }
 
-.pass { background: radial-gradient(120% 100% at 50% 0%, var(--maroon-700), var(--maroon-950)); color: var(--cream); border: 2px solid var(--gold-500); border-radius: 22px; padding: 24px 20px; text-align: center; margin: 14px 0; box-shadow: 0 18px 40px rgba(42, 5, 16, 0.4); }
-.pass-title { margin: 0 0 12px; font-size: 1.5rem; font-weight: 800; letter-spacing: 0.06em; color: var(--gold-400); }
-.pass-photo { width: 92px; height: 92px; border-radius: 50%; object-fit: cover; border: 3px solid var(--gold-500); }
-.pass-name { margin: 10px 0 2px; font-size: 1.25rem; font-weight: 800; }
-.pass-meta { margin: 0 0 14px; color: var(--gold-300); font-size: 0.9rem; }
-.pass-qr { width: 208px; height: 208px; background: #fff; padding: 10px; border-radius: 16px; }
-.pass-code { font-family: ui-monospace, Menlo, monospace; font-size: 1.05rem; margin: 12px 0 0; letter-spacing: 0.06em; }
 
 /* ---------- desk (admin) ---------- */
 .bar { position: sticky; top: 0; z-index: 5; display: flex; justify-content: space-between; align-items: center; padding: 10px 16px; color: var(--cream); background: rgba(42, 5, 16, 0.92); backdrop-filter: blur(8px); border-bottom: 1px solid rgba(212, 175, 55, 0.35); }
@@ -175,3 +168,12 @@ dd { margin: 0; overflow-wrap: anywhere; font-weight: 500; }
 .kv { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 0.9rem; }
 .kv td { padding: 6px 4px; border-bottom: 1px solid var(--line); vertical-align: top; }
 .kv td:first-child { color: var(--muted); width: 32%; }
+
+.crop-back { position: fixed; inset: 0; z-index: 50; background: rgba(20, 2, 8, 0.82); display: grid; place-items: center; padding: 16px; overflow-y: auto; }
+.crop-card { width: min(340px, 100%); text-align: center; }
+.crop-area { position: relative; margin: 10px auto; overflow: hidden; border-radius: 16px; touch-action: none; cursor: grab; background: #eee; }
+.crop-area img { position: absolute; max-width: none; user-select: none; pointer-events: none; }
+.crop-area::after { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--gold-500); box-shadow: 0 0 0 200px rgba(20, 2, 8, 0.45); pointer-events: none; }
+input[type='range'].crop-zoom { width: 100%; margin: 6px 0 14px; padding: 0; border: 0; box-shadow: none; accent-color: var(--maroon-800); }
+
+.pass { display: block; width: 100%; max-width: 360px; height: auto; margin: 12px auto; border-radius: 14px; box-shadow: 0 18px 40px rgba(42, 5, 16, 0.4); }

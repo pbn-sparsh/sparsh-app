@@ -26,7 +26,7 @@ Without Supabase keys, `npm run dev` uses a **dev-only local backend** (this bro
 
 ## WhatsApp (WAPANEL)
 
-Template: `sparsh_2027_entry_pass` (Gujarati, `gu`, image header, one body variable `{{contact_name}}`). After a registration is saved, the `send-whatsapp` Edge Function draws the guest's QR as an image, stores it in the public `passes` bucket under an unguessable name, and calls WAPANEL `POST /developer/send-template` (`x-api-key`) with that image as the header and the guest's name as `contact_name`.
+Template: `sparsh_2027_entry_pass` (Gujarati, `gu`, image header, one body variable `{{contact_name}}`). After a registration is saved, the `send-whatsapp` Edge Function draws the guest's pass (photo, name, chapter, counts, QR, code; `card.ts`, text shaped with HarfBuzz so Gujarati is correct) as an image — falling back to a plain QR card if that fails — stores it in the public `passes` bucket under an unguessable name, and calls WAPANEL `POST /developer/send-template` (`x-api-key`) with that image as the header and the guest's name as `contact_name`.
 
 1. Run `supabase/migrations/0002_whatsapp.sql`.
 2. Deploy: `supabase functions deploy send-whatsapp --no-verify-jwt` (the function checks its own secret or a super-admin login).

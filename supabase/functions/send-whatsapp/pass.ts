@@ -1,7 +1,58 @@
-// Builds the QR image used as the WhatsApp template's image header (maroon card, gold frame, white QR).
-// Pure pixel drawing: no fonts or canvas needed on the server.
+// Builds the image used as the WhatsApp template's header.
+// renderCard: the full pass (photo, name, chapter, counts, QR, code), drawn from SVG.
+// buildPassPng: plain QR card, no fonts needed; used if the full pass cannot be rendered.
 import QRCode from 'qrcode';
 import { PNG } from 'pngjs';
+import { initWasm, Resvg } from '@resvg/resvg-wasm';
+import { cardSvg, type CardData } from './card.ts';
+import { LOGO } from './assets.ts';
+import { makeFont, textPath, type Fonts } from './text.ts';
+
+const WASM = 'https://unpkg.com/@resvg/resvg-wasm@2.6.2/index_bg.wasm';
+const HB_WASM = 'https://unpkg.com/harfbuzzjs@0.3.6/hb.wasm';
+// Plus Jakarta Sans is the font of the guest form; Noto covers Gujarati names.
+const CDN = 'https://cdn.jsdelivr.net/gh/';
+const JAKARTA = 'tokotype/PlusJakartaSans@master/fonts/ttf/PlusJakartaSans-';
+const FONTS = [
+  JAKARTA + 'Bold.ttf',
+  JAKARTA + 'ExtraBold.ttf',
+  'notofonts/notofonts.github.io@main/fonts/NotoSansGujarati/hinted/ttf/NotoSansGujarati-Bold.ttf',
+];
+
+async function get(url: string): Promise<Uint8Array> {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`asset ${r.status}: ${url}`);
+  return new Uint8Array(await r.arrayBuffer());
+}
+
+// Downloaded once per warm function instance.
+let assets: Promise<{ hb: any; fonts: Record<number, Fonts> }> | null = null;
+function load() {
+  assets ??= (async () => {
+    const [resvgWasm, hbWasm, ...files] = await Promise.all([get(WASM), get(HB_WASM), ...FONTS.map((f) => get(CDN + f))]);
+    await initWasm(resvgWasm);
+    // loaded here so that any problem with it falls back to the plain QR instead of stopping the function
+    const hbjs = (await import('harfbuzzjs/hbjs.js')).default;
+    const hb = hbjs((await WebAssembly.instantiate(hbWasm)).instance);
+    const [bold, extra, gujarati] = files.map((f) => makeFont(hb, f));
+    return { hb, fonts: { 700: { latin: bold, gujarati }, 800: { latin: extra, gujarati } } };
+  })();
+  assets.catch(() => (assets = null)); // a failed download is retried next time
+  return assets;
+}
+
+export async function renderCard(d: CardData): Promise<Uint8Array> {
+  const { hb, fonts } = await load();
+  const qr = QRCode.create(d.code, { errorCorrectionLevel: 'M' });
+  const svg = cardSvg(
+    d,
+    qr.modules,
+    (body, y, size, fill, weight, spacing) => textPath(hb, fonts[weight], body, 450, y, size, fill, 760, spacing),
+    { logo: LOGO, photo: d.photo },
+  );
+  // 720px wide keeps the file small and the render well inside the function's CPU limit.
+  return new Resvg(svg, { fitTo: { mode: 'width', value: 720 } }).render().asPng();
+}
 
 const MAROON = [0x5c, 0x0e, 0x18];
 const GOLD = [0xd4, 0xaf, 0x37];
