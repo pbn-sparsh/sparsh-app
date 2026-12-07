@@ -21,7 +21,7 @@ export default function InstallButton({ label, hint = 'Then open Sparsh from the
   const ios = isIos();
   return (
     <div className="install">
-      <button type="button" className="btn gold block" onClick={go}>📲 {label ?? (ios ? 'Add to Home Screen' : 'Install app on this phone')}</button>
+      <button type="button" className="btn gold block" onClick={go}>{label ?? (ios ? 'Add to Home Screen' : 'Install app on this phone')}</button>
       {help &&
         (ios ? (
           // Apple does not let a web page add itself, so show the taps

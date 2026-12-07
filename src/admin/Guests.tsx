@@ -259,9 +259,9 @@ export default function Guests() {
       <div className="list-tools">
         <button className="link" onClick={load}>↻ Refresh</button>
         <button className="link" disabled={!rows.length || !!csv} aria-live="polite" onClick={exportCsv}>
-          {csv === 'busy' ? '⏳ Preparing CSV…' : csv === 'done' ? '✓ CSV downloaded' : `⤓ Download CSV (${rows.length})`}
+          {csv === 'busy' ? 'Preparing CSV…' : csv === 'done' ? '✓ CSV downloaded' : `⤓ Download CSV (${rows.length})`}
         </button>
-        <button className="link" disabled={photoBusy} onClick={() => { setPicked(picked ? null : new Set()); setPhotoMsg(''); }}>{picked ? '✕ Cancel' : '☑ Select photos'}</button>
+        <button className="link" disabled={photoBusy} onClick={() => { setPicked(picked ? null : new Set()); setPhotoMsg(''); }}>{picked ? '✕ Cancel' : 'Select photos'}</button>
       </div>
       {picked && (
         <div className="select-bar">

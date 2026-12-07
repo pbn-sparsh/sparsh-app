@@ -34,7 +34,7 @@ export default function EventCard() {
       <div className="event-row">
         <div>
           <strong>{T.venue}</strong>
-          <a className="map" href={MAP} target="_blank" rel="noopener">📍 Map</a>
+          <a className="map" href={MAP} target="_blank" rel="noopener">View Map</a>
         </div>
         {stats && stats.families > 0 && (
           <p className="event-num">

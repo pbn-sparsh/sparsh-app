@@ -392,7 +392,7 @@ export default function App() {
                 <Pass reg={done} />
                 <p className="muted">{T.passHint} {T.changeNote}</p>
                 <button type="button" className="btn gold block" onClick={() => downloadPass(done)}>{T.passDownload}</button>
-                <a className="btn maroon block as-link" href={passUrl(done.code)}>📲 {T.addHome}</a>
+                <a className="btn maroon block as-link" href={passUrl(done.code)}>{T.addHome}</a>
               </>
             )}
             {!done.attending && <p className="muted">{T.changeNote}</p>}
