@@ -8,7 +8,7 @@ import { childCount, childList, companionLabel, emptyDetails, type Details } fro
 import FindPass from './FindPass';
 import { dropPass, passUrl, savePass } from './myPass';
 import PhotoCropper from './PhotoCropper';
-import { downloadPass, passDataUrl } from './pass';
+import { passBlob, savePassBlob } from './pass';
 import { backend, DuplicateError, EditClosedError, RateLimitError } from './backend';
 import { clearDraft, loadDraft, saveDraft } from './storage';
 import type { FormData, Registration } from './types';
@@ -91,11 +91,14 @@ function SuggestionBox() {
   );
 }
 
-function Pass({ reg }: { reg: Registration }) {
+function Pass({ reg, onReady }: { reg: Registration; onReady: (b: Blob) => void }) {
   const [url, setUrl] = useState('');
   useEffect(() => {
-    passDataUrl(reg).then(setUrl);
-  }, [reg]);
+    passBlob(reg).then((b) => {
+      onReady(b);
+      setUrl(URL.createObjectURL(b));
+    });
+  }, [reg, onReady]);
   return url ? <img className="pass" src={url} alt={`Sparsh 2027 pass: ${reg.fullName}, ${reg.code}`} /> : <p className="muted">…</p>;
 }
 
@@ -108,6 +111,7 @@ export default function App() {
   const [submitError, setSubmitError] = useState('');
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<Registration | null>(null);
+  const [fileBlob, setFileBlob] = useState<Blob | null>(null);
 
   useEffect(() => {
     if (!done) saveDraft(form, step);
@@ -389,9 +393,9 @@ export default function App() {
             <h2>{done.editCode ? T.updated : done.attending ? T.thanksYes : T.thanksNo}</h2>
             {done.attending && (
               <>
-                <Pass reg={done} />
+                <Pass reg={done} onReady={setFileBlob} />
                 <p className="muted">{T.passHint} {T.changeNote}</p>
-                <button type="button" className="btn gold block" onClick={() => downloadPass(done)}>{T.passDownload}</button>
+                <button type="button" className="btn gold block" onClick={() => fileBlob && savePassBlob(done.code, fileBlob)} disabled={!fileBlob}>{T.passDownload}</button>
                 <a className="btn maroon block as-link" href={passUrl(done.code)}>{T.addHome}</a>
               </>
             )}

@@ -3,13 +3,14 @@ import { backend } from './backend';
 import { T } from './i18n';
 import InstallButton from './admin/InstallButton';
 import { dropPass, loadPass, passUrl, savePass } from './myPass';
-import { downloadPass, passDataUrl } from './pass';
+import { passDataUrl, savePassBlob } from './pass';
 import type { PassData } from './types';
 
 /** /pass#CODE: the entry QR. Opens from this phone's storage, so it works at the gate without internet. */
 export default function PassPage() {
   const [pass, setPass] = useState<PassData | null>(null);
   const [image, setImage] = useState('');
+  const [file, setFile] = useState<Blob | null>(null);
   const [state, setState] = useState<'loading' | 'ok' | 'none' | 'offline'>('loading');
 
   useEffect(() => {
@@ -19,6 +20,7 @@ export default function PassPage() {
       if (!live) return;
       setPass(p);
       setImage(url);
+      setFile(await (await fetch(url)).blob());
       setState('ok');
       // the address carries the code, so a Home Screen icon opens this very pass
       history.replaceState(null, '', passUrl(p.code));
@@ -63,7 +65,7 @@ export default function PassPage() {
             <>
               <img className="pass" src={image} alt={`Sparsh 2027 pass: ${pass.fullName}, ${pass.code}`} />
               <p className="muted small">{T.passHint} {T.passOffline}</p>
-              <button type="button" className="btn gold block" onClick={() => downloadPass(pass)}>{T.passDownload}</button>
+              <button type="button" className="btn gold block" onClick={() => file && savePassBlob(pass.code, file)} disabled={!file}>{T.passDownload}</button>
               <InstallButton label={T.addHome} hint={T.passAfterAdd} storageKey="sparsh2027.hideInstallPass" />
             </>
           )}

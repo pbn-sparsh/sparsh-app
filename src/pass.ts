@@ -1,4 +1,5 @@
 import QRCode from 'qrcode';
+import { isIos } from './install';
 import type { PassData } from './types';
 import { CHAPTERS } from './chapters';
 import { CARD, cardSvg, type Weight } from '../supabase/functions/send-whatsapp/card';
@@ -65,9 +66,29 @@ export async function passDataUrl(reg: PassData): Promise<string> {
   return c.toDataURL('image/jpeg', 0.86);
 }
 
-export async function downloadPass(reg: PassData) {
+/** The pass as a JPEG file, made once: the save button must not wait for it (Safari only opens the share sheet straight from a tap). */
+export async function passBlob(reg: PassData): Promise<Blob> {
+  return (await fetch(await passDataUrl(reg))).blob();
+}
+
+function download(name: string, blob: Blob) {
+  const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
-  a.download = `sparsh-2027-${reg.code}.jpg`;
-  a.href = await passDataUrl(reg);
+  a.href = url;
+  a.download = name;
   a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
+/**
+ * Saves the pass on the phone. Call it straight from the tap.
+ * iPhone and iPad: Safari does not save images from a download link well, so the share sheet
+ * is opened (it has "Save Image"). Everywhere else: a normal download.
+ */
+export function savePassBlob(code: string, blob: Blob) {
+  const file = new File([blob], `sparsh-2027-${code}.jpg`, { type: 'image/jpeg' });
+  if (!isIos() || !navigator.canShare?.({ files: [file] })) return download(file.name, blob);
+  navigator.share({ files: [file] }).catch((e: Error) => {
+    if (e.name !== 'AbortError') download(file.name, blob); // AbortError: the sheet was closed on purpose
+  });
 }
