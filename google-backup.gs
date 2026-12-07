@@ -104,7 +104,15 @@ var REG_HEADERS = [
   'checkedInAt',
   'photoUrl',
   'photoFileId',
-  'backedUpAt'
+  'backedUpAt',
+  'withSpouse',
+  'children0to3',
+  'children4to8',
+  'children9to15',
+  'children16plus',
+  'chapterName',
+  'attending',
+  'companion'
 ];
 
 var SUG_HEADERS = ['id', 'name', 'text', 'createdAt', 'backedUpAt'];
@@ -117,8 +125,19 @@ function ensureSheet_(ss, name, headers) {
   if (empty) {
     sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
     sheet.setFrozenRows(1);
+  } else {
+    var i;
+    for (i = 0; i < headers.length; i++) {
+      if (!first[i]) sheet.getRange(1, i + 1).setValue(headers[i]);
+    }
   }
   return sheet;
+}
+
+function ageCount_(record, id) {
+  if (!record || !record.childrenByAge) return 0;
+  var n = Number(record.childrenByAge[id] || 0);
+  return isNaN(n) ? 0 : n;
 }
 
 function getPhotoFolder_() {
@@ -197,7 +216,7 @@ function upsertRegistration_(record) {
     record.organization || '',
     record.designation || '',
     record.foodPreference || '',
-    record.additionalMembers == null ? '' : record.additionalMembers,
+    record.withSpouse ? 1 : record.additionalMembers == null ? '' : record.additionalMembers,
     jsonCell_(record.guests),
     record.childrenCount == null ? '' : record.childrenCount,
     jsonCell_(record.children),
@@ -208,7 +227,15 @@ function upsertRegistration_(record) {
     record.checkedInAt || '',
     photo ? photo.url : '',
     photo ? photo.id : '',
-    new Date().toISOString()
+    new Date().toISOString(),
+    record.withSpouse ? 'Yes' : record.withSpouse === false ? 'No' : '',
+    ageCount_(record, '0-3'),
+    ageCount_(record, '4-8'),
+    ageCount_(record, '9-15'),
+    ageCount_(record, '16+'),
+    record.chapterName || '',
+    record.attending === false ? 'No' : record.attending === true ? 'Yes' : '',
+    record.companion || ''
   ];
 
   if (existing) {

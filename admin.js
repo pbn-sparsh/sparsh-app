@@ -32,6 +32,8 @@
   }
 
   function foodLabel(value) {
+    if (value === 'regular') return 'Regular';
+    if (value === 'no-onion-garlic') return 'No onion-garlic';
     if (value === 'jain') return 'Jain';
     if (value === 'non-jain') return 'Non-Jain';
     return '—';
@@ -51,19 +53,68 @@
     }
   }
 
+  var AGE_GROUP_IDS = ['0-3', '4-8', '9-15', '16+'];
+
+  function isPartyRecord(row) {
+    return !!row && (typeof row.withSpouse === 'boolean' || !!row.childrenByAge);
+  }
+
+  function childrenInRow(row) {
+    if (row.childrenByAge) {
+      return AGE_GROUP_IDS.reduce(function (sum, id) {
+        return sum + Number(row.childrenByAge[id] || 0);
+      }, 0);
+    }
+    if (row.childrenCount != null && row.childrenCount !== '') return Number(row.childrenCount) || 0;
+    return (row.children || []).reduce(function (sum, child) {
+      return sum + (child && child.count ? Number(child.count) || 0 : 1);
+    }, 0);
+  }
+
   function partySize(row) {
     if (typeof row.totalAttendees === 'number') return row.totalAttendees;
+    if (isPartyRecord(row)) return 1 + (row.withSpouse ? 1 : 0) + childrenInRow(row);
     return 1 + Number(row.additionalMembers || 0) + Number(row.childrenCount || 0);
   }
 
-  function eachPersonFood(row, visit) {
-    visit(row.foodPreference);
-    (row.guests || []).forEach(function (g) {
-      visit(g.foodPreference);
+  function ageCount(row, id) {
+    if (!row.childrenByAge || row.childrenByAge[id] == null) return '';
+    return Number(row.childrenByAge[id]) || 0;
+  }
+
+  function companionLabel(value) {
+    if (value === 'spouse') return 'Spouse';
+    if (value === 'fiance') return 'Fiancé';
+    if (value === 'parent') return 'Parent';
+    return '';
+  }
+
+  function relationChildren(row) {
+    return (row.children || []).filter(function (child) {
+      return child && (child.relation === 'son' || child.relation === 'daughter');
     });
-    (row.children || []).forEach(function (c) {
-      visit(c.foodPreference);
-    });
+  }
+
+  function partySummary(row) {
+    if (row.attending === false) return 'Not attending';
+    var bits = [];
+    var comp = companionLabel(row.companion);
+    if (comp) bits.push('1 ' + comp);
+    var kids = relationChildren(row);
+    if (kids.length) {
+      var sons = 0;
+      var daughters = 0;
+      kids.forEach(function (child) {
+        if (child.relation === 'son') sons += 1;
+        else daughters += 1;
+      });
+      var who = [];
+      if (sons) who.push(sons + (sons === 1 ? ' son' : ' sons'));
+      if (daughters) who.push(daughters + (daughters === 1 ? ' daughter' : ' daughters'));
+      bits.push(kids.length + (kids.length === 1 ? ' child' : ' children') + ' (' + who.join(', ') + ')');
+    }
+    if (!bits.length) bits.push('Just them');
+    return bits.join(', ') + ' · Total ' + partySize(row);
   }
 
   function isUnlocked() {
@@ -81,21 +132,20 @@
   function renderStats(rows) {
     var regs = rows.length;
     var attendees = 0;
-    var jain = 0;
-    var nonJain = 0;
+    var regular = 0;
+    var noOnion = 0;
     var checked = 0;
     rows.forEach(function (r) {
       attendees += partySize(r);
       if (r.checkedIn) checked += 1;
-      eachPersonFood(r, function (food) {
-        if (food === 'jain') jain += 1;
-        else if (food === 'non-jain') nonJain += 1;
-      });
+      if (r.attending === false) return;
+      if (r.foodPreference === 'regular') regular += 1;
+      else if (r.foodPreference === 'no-onion-garlic') noOnion += 1;
     });
     $('stats').innerHTML =
       statCard(regs, 'Registrations') +
       statCard(attendees, 'Total attendees') +
-      statCard(jain + ' / ' + nonJain, 'Jain / Non-Jain') +
+      statCard(regular + ' / ' + noOnion, 'Regular / No onion-garlic') +
       statCard(checked, 'Checked in');
   }
 
@@ -131,7 +181,8 @@
       name.indexOf(q) !== -1 ||
       String(row.phone).indexOf(q) !== -1 ||
       String(row.registrationCode).toLowerCase().indexOf(q) !== -1 ||
-      String(row.city || '').toLowerCase().indexOf(q) !== -1
+      String(row.city || '').toLowerCase().indexOf(q) !== -1 ||
+      String(row.chapterName || '').toLowerCase().indexOf(q) !== -1
     );
   }
 
@@ -151,14 +202,15 @@
       tr.innerHTML =
         '<td>' +
         escapeHtml(row.firstName + ' ' + row.lastName) +
+        (row.chapterName ? '<div class="hint">' + escapeHtml(row.chapterName) + '</div>' : '') +
         '</td><td>' +
-        escapeHtml(row.phone) +
+        escapeHtml(row.phone || '') +
         '</td><td>' +
         escapeHtml(row.registrationCode) +
         '</td><td>' +
         escapeHtml(row.city || '') +
         '</td><td>' +
-        partySize(row) +
+        (row.attending === false ? 'Not attending' : partySize(row)) +
         '</td><td>' +
         escapeHtml(foodLabel(row.foodPreference)) +
         '</td><td>' +
@@ -186,20 +238,85 @@
     modal.setAttribute('role', 'dialog');
     modal.setAttribute('aria-labelledby', 'detail-title');
 
-    var guests = (row.guests || [])
-      .map(function (g, i) {
-        return '<li>' + escapeHtml((g.name || 'Guest ' + (i + 1)) + ' · ' + foodLabel(g.foodPreference)) + '</li>';
+    var guests = '';
+    var children = '';
+    var partyHtml = '';
+    if (row.attending === false) {
+      partyHtml = '<p><strong>Not attending</strong><br>Name, chapter, and photo were saved.</p>';
+    } else if (row.companion || relationChildren(row).length) {
+      var listed = relationChildren(row)
+        .map(function (child) {
+          var who = child.relation === 'son' ? 'Son' : 'Daughter';
+          var age = child.label || child.ageGroup || '';
+          return '<li>' + escapeHtml(who + ' · ' + age) + '</li>';
+        })
+        .join('');
+      var comp = companionLabel(row.companion);
+      partyHtml =
+        '<p>Food: ' +
+        escapeHtml(foodLabel(row.foodPreference)) +
+        '<br>Coming with them: ' +
+        (comp ? '1 ' + escapeHtml(comp) : 'No one else') +
+        '<br>' +
+        escapeHtml(partySummary(row)) +
+        '</p>' +
+        (listed ? '<p><strong>Children</strong></p><ul>' + listed + '</ul>' : '');
+    } else if (isPartyRecord(row)) {
+      var ageLabels = {
+        '0-3': '0 - 3 Year',
+        '4-8': '4 - 8 Year',
+        '9-15': '9 - 15 Year',
+        '16+': 'More than 16 Year'
+      };
+      var childBits = AGE_GROUP_IDS.map(function (id) {
+        var n = Number((row.childrenByAge || {})[id] || 0);
+        return n ? escapeHtml(ageLabels[id] + ': ' + n) : '';
       })
-      .join('');
-    var children = (row.children || [])
-      .map(function (c, i) {
-        return (
-          '<li>' +
-          escapeHtml((c.name || 'Child ' + (i + 1)) + ' · ' + ageLabel(c.age) + ' · ' + foodLabel(c.foodPreference)) +
-          '</li>'
-        );
-      })
-      .join('');
+        .filter(Boolean)
+        .join('<br>');
+      partyHtml =
+        '<p>Food: ' +
+        escapeHtml(foodLabel(row.foodPreference)) +
+        '<br>Spouse / Fiancé / Any one parent: ' +
+        (row.withSpouse ? 'Yes' : 'No') +
+        '<br>Children:<br>' +
+        (childBits || 'None') +
+        '<br>Total persons: ' +
+        partySize(row) +
+        '</p>';
+    } else {
+      guests = (row.guests || [])
+        .map(function (g, i) {
+          var label = g.name || 'Guest ' + (i + 1);
+          if (g.foodPreference) label += ' · ' + foodLabel(g.foodPreference);
+          return '<li>' + escapeHtml(label) + '</li>';
+        })
+        .join('');
+      children = (row.children || [])
+        .map(function (c, i) {
+          if (c.ageGroup || c.label) {
+            return '<li>' + escapeHtml((c.label || c.ageGroup) + ' · ' + (c.count || 0)) + '</li>';
+          }
+          return (
+            '<li>' +
+            escapeHtml((c.name || 'Child ' + (i + 1)) + ' · ' + ageLabel(c.age) + ' · ' + foodLabel(c.foodPreference)) +
+            '</li>'
+          );
+        })
+        .join('');
+      partyHtml =
+        '<p>Food: ' +
+        escapeHtml(foodLabel(row.foodPreference)) +
+        '<br>Guests: ' +
+        Number(row.additionalMembers || 0) +
+        ' · Children: ' +
+        Number(row.childrenCount || 0) +
+        ' · Total: ' +
+        partySize(row) +
+        '</p>' +
+        (guests ? '<p><strong>Guests</strong></p><ul>' + guests + '</ul>' : '') +
+        (children ? '<p><strong>Children</strong></p><ul>' + children + '</ul>' : '');
+    }
 
     modal.innerHTML =
       '<p class="hero-kicker" style="color:var(--gold-700);">Registration</p>' +
@@ -219,18 +336,10 @@
       escapeHtml(row.email) +
       '<br>' +
       escapeHtml(row.city || '') +
+      (row.chapterName ? '<br>Chapter: ' + escapeHtml(row.chapterName) : '') +
+      (row.organization ? '<br>Business / company: ' + escapeHtml(row.organization) : '') +
       '</p>' +
-      '<p>Food: ' +
-      escapeHtml(foodLabel(row.foodPreference)) +
-      '<br>Guests: ' +
-      Number(row.additionalMembers || 0) +
-      ' · Children: ' +
-      Number(row.childrenCount || 0) +
-      ' · Total: ' +
-      partySize(row) +
-      '</p>' +
-      (guests ? '<p><strong>Guests</strong></p><ul>' + guests + '</ul>' : '') +
-      (children ? '<p><strong>Children</strong></p><ul>' + children + '</ul>' : '') +
+      partyHtml +
       (row.specialRequirements
         ? '<p><strong>Special requirements</strong><br>' + escapeHtml(row.specialRequirements) + '</p>'
         : '') +
@@ -370,12 +479,13 @@
         '</strong><div class="hint">' +
         escapeHtml(row.registrationCode) +
         '</div>' +
-        '<div>Guests: ' +
-        Number(row.additionalMembers || 0) +
-        ' · Children: ' +
-        Number(row.childrenCount || 0) +
+        '<div>' +
+        escapeHtml(partySummary(row)) +
+        (row.chapterName ? '<div class="hint">' + escapeHtml(row.chapterName) + '</div>' : '') +
         '</div></div></div>';
-      if (row.checkedIn) {
+      if (row.attending === false) {
+        html += '<div class="alert alert-warn">Not attending. These details are saved, and there is no entry to check in.</div>';
+      } else if (row.checkedIn) {
         html +=
           '<div class="alert alert-warn">Already checked in at ' +
           escapeHtml(fmtTime(row.checkedInAt)) +
@@ -441,15 +551,22 @@
       'city',
       'organization',
       'designation',
+      'chapterName',
+      'attending',
+      'companion',
       'foodPreference',
-      'additionalMembers',
+      'withSpouse',
+      'children0to3',
+      'children4to8',
+      'children9to15',
+      'children16plus',
+      'childrenCount',
+      'totalAttendees',
       'guestNames',
       'guestFood',
-      'childrenCount',
       'childrenNames',
       'childrenAges',
       'childrenFood',
-      'totalAttendees',
       'specialRequirements',
       'createdAt',
       'checkedIn',
@@ -470,8 +587,17 @@
         r.city,
         r.organization,
         r.designation,
+        r.chapterName || '',
+        r.attending === false ? 'No' : r.attending === true ? 'Yes' : '',
+        companionLabel(r.companion),
         r.foodPreference,
-        r.additionalMembers,
+        companionLabel(r.companion) || (isPartyRecord(r) ? (r.withSpouse ? 'Yes' : 'No') : ''),
+        ageCount(r, '0-3'),
+        ageCount(r, '4-8'),
+        ageCount(r, '9-15'),
+        ageCount(r, '16+'),
+        isPartyRecord(r) ? childrenInRow(r) : r.childrenCount,
+        partySize(r),
         guests
           .map(function (g) {
             return g.name;
@@ -479,26 +605,28 @@
           .join('; '),
         guests
           .map(function (g) {
-            return g.foodPreference;
-          })
-          .join('; '),
-        r.childrenCount,
-        children
-          .map(function (c) {
-            return c.name;
+            return g.foodPreference || '';
           })
           .join('; '),
         children
           .map(function (c) {
+            if (c.relation === 'son') return 'Son';
+            if (c.relation === 'daughter') return 'Daughter';
+            return c.name || c.label || c.ageGroup || '';
+          })
+          .join('; '),
+        children
+          .map(function (c) {
+            if (c.relation) return c.label || c.ageGroup || '';
+            if (c.count != null && (c.label || c.ageGroup)) return String(c.count);
             return ageLabel(c.age);
           })
           .join('; '),
         children
           .map(function (c) {
-            return c.foodPreference;
+            return c.foodPreference || '';
           })
           .join('; '),
-        partySize(r),
         r.specialRequirements,
         r.createdAt,
         r.checkedIn,

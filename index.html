@@ -11,7 +11,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icons/icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to registration</a>
@@ -30,23 +30,58 @@
 
       <section id="screen-attend" class="card" aria-labelledby="attend-title">
         <h2 id="attend-title" class="serif" style="margin-top:0;color:var(--indigo-900);font-size:1.55rem;">Will you be attending Sparsh 2027?</h2>
-        <p style="color:var(--ink-muted);margin-top:0;">Choose one to continue. Your answer stays on this device until you submit a registration.</p>
-        <div class="choice-pair">
-          <button type="button" class="btn btn-gold choice-btn" id="btn-yes">
-            Yes, I'll be there
-            <small>Continue to registration</small>
-          </button>
-          <button type="button" class="btn btn-maroon choice-btn" id="btn-no">
-            Sorry, can't make it
-            <small>We'll keep a seat in our hearts</small>
-          </button>
-        </div>
+        <p style="color:var(--ink-muted);margin-top:0;">Add your name, chapter, and photo first. If you can't attend, those details are still saved.</p>
+        <form id="identity-form" novalidate>
+          <div class="grid-2">
+            <div class="field">
+              <label for="firstName">First name <span class="req">*</span></label>
+              <input id="firstName" name="firstName" type="text" autocomplete="given-name" required maxlength="80">
+              <span class="error" id="err-firstName"></span>
+            </div>
+            <div class="field">
+              <label for="lastName">Last name <span class="req">*</span></label>
+              <input id="lastName" name="lastName" type="text" autocomplete="family-name" required maxlength="80">
+              <span class="error" id="err-lastName"></span>
+            </div>
+          </div>
+          <div class="field">
+            <label for="chapterName">Your chapter's name <span class="req">*</span></label>
+            <input id="chapterName" name="chapterName" type="text" required maxlength="120">
+            <span class="error" id="err-chapterName"></span>
+          </div>
+          <div class="field">
+            <span class="field-label" id="photo-label">Photograph <span class="req">*</span></span>
+            <div class="photo-row">
+              <div class="photo-preview" id="photo-preview">Photo</div>
+              <div>
+                <label class="btn btn-ghost-dark file-btn">
+                  Choose photo
+                  <input id="photo" name="photo" type="file" accept="image/*" aria-labelledby="photo-label">
+                </label>
+                <span class="hint">Camera or gallery. We'll resize it on your device.</span>
+                <span class="error" id="err-photo"></span>
+              </div>
+            </div>
+          </div>
+          <div class="choice-pair">
+            <button type="button" class="btn btn-gold choice-btn" id="btn-yes">
+              Yes, I'll be there
+              <small>Continue to registration</small>
+            </button>
+            <button type="button" class="btn btn-maroon choice-btn" id="btn-no">
+              Sorry, can't make it
+              <small>Save my details</small>
+            </button>
+          </div>
+          <span class="error" id="err-attend"></span>
+        </form>
       </section>
 
       <section id="screen-decline" class="card hidden" aria-labelledby="decline-title">
         <div class="decline-screen">
           <p class="hero-kicker" style="color:var(--gold-700);">Until we meet again</p>
           <h2 id="decline-title">We'll miss you this time.</h2>
+          <p id="decline-saved">Your name, chapter, and photo have been saved.</p>
           <p>Hope to see you at the next Sparsh. The evening will be warmer when you can join us.</p>
           <button type="button" class="btn btn-ghost-dark" id="btn-back-attend">Back</button>
         </div>
@@ -58,22 +93,11 @@
           <span id="prog-2"></span>
           <span id="prog-3"></span>
         </div>
-        <p class="step-label" id="step-label">Step 1 of 3 — Personal details</p>
+        <p class="step-label" id="step-label">Step 1 of 3 — Contact details</p>
+        <p class="hint" id="registrant-line"></p>
 
         <form id="reg-form" novalidate>
           <div id="step-1">
-            <div class="grid-2">
-              <div class="field">
-                <label for="firstName">First name <span class="req">*</span></label>
-                <input id="firstName" name="firstName" type="text" autocomplete="given-name" required maxlength="80">
-                <span class="error" id="err-firstName"></span>
-              </div>
-              <div class="field">
-                <label for="lastName">Last name <span class="req">*</span></label>
-                <input id="lastName" name="lastName" type="text" autocomplete="family-name" required maxlength="80">
-                <span class="error" id="err-lastName"></span>
-              </div>
-            </div>
             <div class="field">
               <label for="phone">WhatsApp number <span class="req">*</span></label>
               <input id="phone" name="phone" type="tel" inputmode="numeric" autocomplete="tel" required placeholder="9876543210" maxlength="16">
@@ -92,7 +116,7 @@
             </div>
             <div class="grid-2">
               <div class="field">
-                <label for="organization">Organization / Business</label>
+                <label for="organization">Business / company name</label>
                 <input id="organization" name="organization" type="text" autocomplete="organization" maxlength="120">
               </div>
               <div class="field">
@@ -100,63 +124,114 @@
                 <input id="designation" name="designation" type="text" autocomplete="organization-title" maxlength="80">
               </div>
             </div>
-            <div class="field">
-              <span class="field-label" id="photo-label">Professional photo <span class="req">*</span></span>
-              <div class="photo-row">
-                <div class="photo-preview" id="photo-preview">Photo</div>
-                <div>
-                  <label class="btn btn-ghost-dark file-btn">
-                    Choose photo
-                    <input id="photo" name="photo" type="file" accept="image/*" aria-labelledby="photo-label">
-                  </label>
-                  <span class="hint">Camera or gallery. We'll resize it on your device.</span>
-                  <span class="error" id="err-photo"></span>
-                </div>
-              </div>
-            </div>
             <div class="form-nav">
+              <button type="button" class="btn btn-ghost-dark" id="btn-back-identity">Back</button>
               <button type="button" class="btn btn-gold" id="btn-to-step-2">Continue</button>
             </div>
           </div>
 
           <div id="step-2" class="hidden">
             <div class="field">
-              <span class="field-label" id="food-label">Your food preference <span class="req">*</span></span>
+              <span class="field-label" id="food-label">Food preference <span class="req">*</span></span>
               <div class="choice-grid" role="radiogroup" aria-labelledby="food-label">
                 <label class="choice-card">
-                  <input type="radio" name="food" value="jain">
-                  <span class="choice-card-body"><strong>Jain</strong></span>
+                  <input type="radio" name="food" value="regular">
+                  <span class="choice-card-body"><strong>Regular</strong></span>
                 </label>
                 <label class="choice-card">
-                  <input type="radio" name="food" value="non-jain">
-                  <span class="choice-card-body"><strong>Non-Jain</strong></span>
+                  <input type="radio" name="food" value="no-onion-garlic">
+                  <span class="choice-card-body"><strong>No onion-garlic</strong></span>
                 </label>
               </div>
               <span class="error" id="err-food"></span>
             </div>
 
             <div class="field">
-              <label id="guests-label" for="guest-count">Additional members accompanying you</label>
-              <p class="hint" style="margin-top:0;">Excluding yourself and children. 0–10.</p>
-              <div class="stepper">
-                <button type="button" id="guest-minus" aria-label="Decrease additional members">−</button>
-                <output id="guest-count" aria-labelledby="guests-label">0</output>
-                <button type="button" id="guest-plus" aria-label="Increase additional members">+</button>
+              <span class="field-label" id="party-label">Who is coming with you?</span>
+              <p class="hint" style="margin-top:0;">Optional. Pick one, or leave them all blank.</p>
+              <div class="choice-grid choice-grid-3" role="radiogroup" aria-labelledby="party-label">
+                <label class="choice-card">
+                  <input type="radio" name="companion" value="spouse">
+                  <span class="choice-card-body"><strong>Spouse</strong></span>
+                </label>
+                <label class="choice-card">
+                  <input type="radio" name="companion" value="fiance">
+                  <span class="choice-card-body"><strong>Fiancé</strong></span>
+                </label>
+                <label class="choice-card">
+                  <input type="radio" name="companion" value="parent">
+                  <span class="choice-card-body"><strong>Parent</strong></span>
+                </label>
               </div>
-              <div id="guest-fields"></div>
-              <span class="error" id="err-guests"></span>
-            </div>
 
-            <div class="field">
-              <label id="children-label" for="child-count">Number of children</label>
-              <p class="hint" style="margin-top:0;">0–10. Age 0–17, including below 1 year.</p>
-              <div class="stepper">
-                <button type="button" id="child-minus" aria-label="Decrease number of children">−</button>
-                <output id="child-count" aria-labelledby="children-label">0</output>
-                <button type="button" id="child-plus" aria-label="Increase number of children">+</button>
+              <p class="field-label party-sub">Children</p>
+              <p class="hint" style="margin-top:0;">Optional. Tap + for each son or daughter in that age.</p>
+              <div class="kid-table" id="child-list">
+                <div class="kid-head">
+                  <span>Age</span>
+                  <span>Son</span>
+                  <span>Daughter</span>
+                </div>
+                <div class="kid-line">
+                  <span class="kid-age" id="age-0-3-label">0 - 3 Year</span>
+                  <div class="mini-stepper" data-rel="son">
+                    <button type="button" data-age="0-3" data-rel="son" data-dir="-1" aria-label="Fewer sons, 0 - 3 Year">−</button>
+                    <output data-age="0-3" data-rel="son" aria-labelledby="age-0-3-label">0</output>
+                    <button type="button" data-age="0-3" data-rel="son" data-dir="1" aria-label="More sons, 0 - 3 Year">+</button>
+                  </div>
+                  <div class="mini-stepper" data-rel="daughter">
+                    <button type="button" data-age="0-3" data-rel="daughter" data-dir="-1" aria-label="Fewer daughters, 0 - 3 Year">−</button>
+                    <output data-age="0-3" data-rel="daughter" aria-labelledby="age-0-3-label">0</output>
+                    <button type="button" data-age="0-3" data-rel="daughter" data-dir="1" aria-label="More daughters, 0 - 3 Year">+</button>
+                  </div>
+                </div>
+                <div class="kid-line">
+                  <span class="kid-age" id="age-4-8-label">4 - 8 Year</span>
+                  <div class="mini-stepper" data-rel="son">
+                    <button type="button" data-age="4-8" data-rel="son" data-dir="-1" aria-label="Fewer sons, 4 - 8 Year">−</button>
+                    <output data-age="4-8" data-rel="son" aria-labelledby="age-4-8-label">0</output>
+                    <button type="button" data-age="4-8" data-rel="son" data-dir="1" aria-label="More sons, 4 - 8 Year">+</button>
+                  </div>
+                  <div class="mini-stepper" data-rel="daughter">
+                    <button type="button" data-age="4-8" data-rel="daughter" data-dir="-1" aria-label="Fewer daughters, 4 - 8 Year">−</button>
+                    <output data-age="4-8" data-rel="daughter" aria-labelledby="age-4-8-label">0</output>
+                    <button type="button" data-age="4-8" data-rel="daughter" data-dir="1" aria-label="More daughters, 4 - 8 Year">+</button>
+                  </div>
+                </div>
+                <div class="kid-line">
+                  <span class="kid-age" id="age-9-15-label">9 - 15 Year</span>
+                  <div class="mini-stepper" data-rel="son">
+                    <button type="button" data-age="9-15" data-rel="son" data-dir="-1" aria-label="Fewer sons, 9 - 15 Year">−</button>
+                    <output data-age="9-15" data-rel="son" aria-labelledby="age-9-15-label">0</output>
+                    <button type="button" data-age="9-15" data-rel="son" data-dir="1" aria-label="More sons, 9 - 15 Year">+</button>
+                  </div>
+                  <div class="mini-stepper" data-rel="daughter">
+                    <button type="button" data-age="9-15" data-rel="daughter" data-dir="-1" aria-label="Fewer daughters, 9 - 15 Year">−</button>
+                    <output data-age="9-15" data-rel="daughter" aria-labelledby="age-9-15-label">0</output>
+                    <button type="button" data-age="9-15" data-rel="daughter" data-dir="1" aria-label="More daughters, 9 - 15 Year">+</button>
+                  </div>
+                </div>
+                <div class="kid-line">
+                  <span class="kid-age" id="age-16-label">More than 16 Year</span>
+                  <div class="mini-stepper" data-rel="son">
+                    <button type="button" data-age="16+" data-rel="son" data-dir="-1" aria-label="Fewer sons, more than 16 years">−</button>
+                    <output data-age="16+" data-rel="son" aria-labelledby="age-16-label">0</output>
+                    <button type="button" data-age="16+" data-rel="son" data-dir="1" aria-label="More sons, more than 16 years">+</button>
+                  </div>
+                  <div class="mini-stepper" data-rel="daughter">
+                    <button type="button" data-age="16+" data-rel="daughter" data-dir="-1" aria-label="Fewer daughters, more than 16 years">−</button>
+                    <output data-age="16+" data-rel="daughter" aria-labelledby="age-16-label">0</output>
+                    <button type="button" data-age="16+" data-rel="daughter" data-dir="1" aria-label="More daughters, more than 16 years">+</button>
+                  </div>
+                </div>
               </div>
-              <div id="child-fields"></div>
               <span class="error" id="err-children"></span>
+
+              <div class="total-banner" id="total-banner" aria-live="polite">
+                <span class="total-banner-label" id="total-label">Total persons</span>
+                <output id="total-persons" aria-labelledby="total-label">1</output>
+                <p class="hint" id="total-breakdown">Just you</p>
+              </div>
             </div>
 
             <div class="field">
@@ -225,6 +300,6 @@
   <script src="lib/qrcode.min.js"></script>
   <script src="db.js"></script>
   <script src="backup.js"></script>
-  <script src="app.js"></script>
+  <script src="app.js?v=11"></script>
 </body>
 </html>

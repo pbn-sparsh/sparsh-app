@@ -6,6 +6,14 @@
 
   var CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
   var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  var MAX_CHILDREN = 8;
+  var COMPANIONS = { spouse: 'Spouse', fiance: 'Fiancé', parent: 'Parent' };
+  var AGE_GROUPS = [
+    { id: '0-3', label: '0 - 3 Year' },
+    { id: '4-8', label: '4 - 8 Year' },
+    { id: '9-15', label: '9 - 15 Year' },
+    { id: '16+', label: 'More than 16 Year' }
+  ];
 
   var state = defaultState();
   var lastRecord = null;
@@ -13,8 +21,11 @@
   function defaultState() {
     return {
       step: 1,
+      draftId: '',
+      draftCode: '',
       firstName: '',
       lastName: '',
+      chapterName: '',
       phone: '',
       email: '',
       city: '',
@@ -22,9 +33,7 @@
       designation: '',
       photo: '',
       food: '',
-      additionalMembers: 0,
-      guests: [],
-      childrenCount: 0,
+      companion: '',
       children: [],
       special: ''
     };
@@ -104,18 +113,145 @@
   }
 
   function foodLabel(value) {
+    if (value === 'regular') return 'Regular';
+    if (value === 'no-onion-garlic') return 'No onion-garlic';
     if (value === 'jain') return 'Jain';
     if (value === 'non-jain') return 'Non-Jain';
     return '—';
   }
 
-  function totalAttendees() {
-    return 1 + Number(state.additionalMembers || 0) + Number(state.childrenCount || 0);
+  function companionLabel(value) {
+    return COMPANIONS[value] || '';
   }
 
-  function ageLabel(age) {
-    if (age === '0' || age === 0) return 'Below 1 year';
-    return String(age);
+  function ageLabelById(id) {
+    var found = '';
+    AGE_GROUPS.forEach(function (group) {
+      if (group.id === id) found = group.label;
+    });
+    return found;
+  }
+
+  function completeChildren() {
+    return state.children.filter(function (child) {
+      return child.relation && child.ageGroup;
+    });
+  }
+
+  function relationWord(relation, count) {
+    if (relation === 'son') return count === 1 ? 'son' : 'sons';
+    return count === 1 ? 'daughter' : 'daughters';
+  }
+
+  function totalAttendees() {
+    return 1 + (state.companion ? 1 : 0) + completeChildren().length;
+  }
+
+  function childrenSummary() {
+    var kids = completeChildren();
+    if (!kids.length) return '';
+    var sons = 0;
+    var daughters = 0;
+    kids.forEach(function (child) {
+      if (child.relation === 'son') sons += 1;
+      else daughters += 1;
+    });
+    var who = [];
+    if (sons) who.push(sons + ' ' + relationWord('son', sons));
+    if (daughters) who.push(daughters + ' ' + relationWord('daughter', daughters));
+    return kids.length + (kids.length === 1 ? ' child' : ' children') + ' (' + who.join(', ') + ')';
+  }
+
+  function childDetailList() {
+    var groups = [];
+    completeChildren().forEach(function (child) {
+      var found = null;
+      groups.forEach(function (group) {
+        if (group.relation === child.relation && group.ageGroup === child.ageGroup) found = group;
+      });
+      if (!found) {
+        found = { relation: child.relation, ageGroup: child.ageGroup, count: 0 };
+        groups.push(found);
+      }
+      found.count += 1;
+    });
+    return groups
+      .map(function (group) {
+        return group.count + ' ' + relationWord(group.relation, group.count) + ' (' + ageLabelById(group.ageGroup) + ')';
+      })
+      .join(', ');
+  }
+
+  function totalBreakdown() {
+    var parts = [];
+    if (state.companion) parts.push('1 ' + companionLabel(state.companion));
+    var detail = childDetailList();
+    if (detail) parts.push(detail);
+    return parts.length ? parts.join(', ') : 'Just you';
+  }
+
+  function comingWithLabel() {
+    var bits = [];
+    if (state.companion) bits.push('1 ' + companionLabel(state.companion));
+    if (childrenSummary()) bits.push(childrenSummary());
+    return bits.length ? bits.join(', ') : 'No one else';
+  }
+
+  function updateTotal() {
+    var total = $('total-persons');
+    var breakdown = $('total-breakdown');
+    if (total) total.textContent = String(totalAttendees());
+    if (breakdown) breakdown.textContent = totalBreakdown();
+  }
+
+  function readCompanion() {
+    var picked = document.querySelector('input[name="companion"]:checked');
+    state.companion = picked ? picked.value : '';
+    updateTotal();
+  }
+
+  var MAX_PER_CELL = 4;
+
+  function countKids(age, rel) {
+    return state.children.filter(function (child) {
+      return child.ageGroup === age && child.relation === rel;
+    }).length;
+  }
+
+  function setKidCount(age, rel, next) {
+    next = Math.max(0, Math.min(MAX_PER_CELL, next));
+    var kept = state.children.filter(function (child) {
+      return !(child.ageGroup === age && child.relation === rel);
+    });
+    if (kept.length + next > MAX_CHILDREN) next = MAX_CHILDREN - kept.length;
+    if (next < 0) next = 0;
+    var added = [];
+    var i;
+    for (i = 0; i < next; i++) added.push({ relation: rel, ageGroup: age });
+    var ageOrder = { '0-3': 0, '4-8': 1, '9-15': 2, '16+': 3 };
+    var relOrder = { son: 0, daughter: 1 };
+    state.children = kept.concat(added).sort(function (a, b) {
+      var byAge = (ageOrder[a.ageGroup] || 0) - (ageOrder[b.ageGroup] || 0);
+      if (byAge) return byAge;
+      return (relOrder[a.relation] || 0) - (relOrder[b.relation] || 0);
+    });
+    syncChildCounts();
+    updateTotal();
+  }
+
+  function syncChildCounts() {
+    var mount = $('child-list');
+    if (!mount) return;
+    mount.querySelectorAll('output[data-age]').forEach(function (out) {
+      var n = countKids(out.getAttribute('data-age'), out.getAttribute('data-rel'));
+      out.textContent = String(n);
+    });
+    var full = state.children.length >= MAX_CHILDREN;
+    mount.querySelectorAll('button[data-age]').forEach(function (btn) {
+      var n = countKids(btn.getAttribute('data-age'), btn.getAttribute('data-rel'));
+      var dir = Number(btn.getAttribute('data-dir'));
+      btn.disabled = dir < 0 ? n <= 0 : n >= MAX_PER_CELL || full;
+    });
   }
 
   function compressImage(file) {
@@ -159,166 +295,18 @@
     });
   }
 
-  function readFormBasics() {
+  function readIdentity() {
     state.firstName = $('firstName').value.trim();
     state.lastName = $('lastName').value.trim();
+    state.chapterName = $('chapterName').value.trim();
+  }
+
+  function readContact() {
     state.phone = $('phone').value;
     state.email = $('email').value.trim();
     state.city = $('city').value.trim();
     state.organization = $('organization').value.trim();
     state.designation = $('designation').value.trim();
-  }
-
-  function foodRadios(name, selected, onChange) {
-    var wrap = document.createElement('div');
-    wrap.className = 'choice-grid';
-    wrap.setAttribute('role', 'radiogroup');
-    ['jain', 'non-jain'].forEach(function (val) {
-      var label = document.createElement('label');
-      label.className = 'choice-card';
-      var input = document.createElement('input');
-      input.type = 'radio';
-      input.name = name;
-      input.value = val;
-      input.checked = selected === val;
-      input.addEventListener('change', onChange);
-      var body = document.createElement('span');
-      body.className = 'choice-card-body';
-      var strong = document.createElement('strong');
-      strong.textContent = foodLabel(val);
-      body.appendChild(strong);
-      label.appendChild(input);
-      label.appendChild(body);
-      wrap.appendChild(label);
-    });
-    return wrap;
-  }
-
-  function renderGuests() {
-    var n = state.additionalMembers;
-    while (state.guests.length < n) state.guests.push({ name: '', food: '' });
-    if (state.guests.length > n) state.guests.length = n;
-    var mount = $('guest-fields');
-    mount.innerHTML = '';
-    state.guests.forEach(function (guest, i) {
-      var card = document.createElement('div');
-      card.className = 'repeat-card';
-      var h = document.createElement('h3');
-      h.textContent = 'Guest ' + (i + 1);
-      card.appendChild(h);
-      var field = document.createElement('div');
-      field.className = 'field';
-      var lab = document.createElement('label');
-      lab.setAttribute('for', 'guest-name-' + i);
-      lab.textContent = 'Name (optional)';
-      var input = document.createElement('input');
-      input.id = 'guest-name-' + i;
-      input.type = 'text';
-      input.maxLength = 80;
-      input.value = guest.name;
-      input.addEventListener('input', function () {
-        state.guests[i].name = input.value;
-      });
-      field.appendChild(lab);
-      field.appendChild(input);
-      card.appendChild(field);
-      var foodLab = document.createElement('span');
-      foodLab.className = 'field-label';
-      foodLab.textContent = 'Food preference';
-      foodLab.innerHTML += ' <span class="req">*</span>';
-      card.appendChild(foodLab);
-      card.appendChild(
-        foodRadios('guest-food-' + i, guest.food, function (ev) {
-          state.guests[i].food = ev.target.value;
-        })
-      );
-      mount.appendChild(card);
-    });
-  }
-
-  function renderChildren() {
-    var n = state.childrenCount;
-    while (state.children.length < n) state.children.push({ name: '', age: '', food: '' });
-    if (state.children.length > n) state.children.length = n;
-    var mount = $('child-fields');
-    mount.innerHTML = '';
-    state.children.forEach(function (child, i) {
-      var card = document.createElement('div');
-      card.className = 'repeat-card';
-      var h = document.createElement('h3');
-      h.textContent = 'Child ' + (i + 1);
-      card.appendChild(h);
-
-      var nameField = document.createElement('div');
-      nameField.className = 'field';
-      var nameLab = document.createElement('label');
-      nameLab.setAttribute('for', 'child-name-' + i);
-      nameLab.textContent = "Child's name (optional)";
-      var nameInput = document.createElement('input');
-      nameInput.id = 'child-name-' + i;
-      nameInput.type = 'text';
-      nameInput.maxLength = 80;
-      nameInput.value = child.name;
-      nameInput.addEventListener('input', function () {
-        state.children[i].name = nameInput.value;
-      });
-      nameField.appendChild(nameLab);
-      nameField.appendChild(nameInput);
-      card.appendChild(nameField);
-
-      var ageField = document.createElement('div');
-      ageField.className = 'field';
-      var ageLab = document.createElement('label');
-      ageLab.setAttribute('for', 'child-age-' + i);
-      ageLab.innerHTML = 'Age <span class="req">*</span>';
-      var sel = document.createElement('select');
-      sel.id = 'child-age-' + i;
-      var blank = document.createElement('option');
-      blank.value = '';
-      blank.textContent = 'Select age';
-      sel.appendChild(blank);
-      var below = document.createElement('option');
-      below.value = '0';
-      below.textContent = 'Below 1 year';
-      sel.appendChild(below);
-      for (var a = 1; a <= 17; a++) {
-        var opt = document.createElement('option');
-        opt.value = String(a);
-        opt.textContent = String(a);
-        sel.appendChild(opt);
-      }
-      sel.value = child.age;
-      sel.addEventListener('change', function () {
-        state.children[i].age = sel.value;
-      });
-      ageField.appendChild(ageLab);
-      ageField.appendChild(sel);
-      card.appendChild(ageField);
-
-      var foodLab = document.createElement('span');
-      foodLab.className = 'field-label';
-      foodLab.innerHTML = 'Food preference <span class="req">*</span>';
-      card.appendChild(foodLab);
-      card.appendChild(
-        foodRadios('child-food-' + i, child.food, function (ev) {
-          state.children[i].food = ev.target.value;
-        })
-      );
-      mount.appendChild(card);
-    });
-  }
-
-  function setCount(kind, value) {
-    var n = Math.max(0, Math.min(10, value));
-    if (kind === 'guest') {
-      state.additionalMembers = n;
-      $('guest-count').textContent = String(n);
-      renderGuests();
-    } else {
-      state.childrenCount = n;
-      $('child-count').textContent = String(n);
-      renderChildren();
-    }
   }
 
   function showScreen(name) {
@@ -392,7 +380,7 @@
       el.classList.toggle('is-done', i + 1 < step);
     });
     var labels = {
-      1: 'Step 1 of 3 — Personal details',
+      1: 'Step 1 of 3 — Contact details',
       2: 'Step 2 of 3 — Food and attendees',
       3: 'Step 3 of 3 — Review'
     };
@@ -401,11 +389,19 @@
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
-  function validateStep1() {
-    readFormBasics();
+  function validateIdentity() {
+    readIdentity();
     var ok = true;
     ok = showError('err-firstName', state.firstName ? '' : 'Please enter a first name.') && ok;
     ok = showError('err-lastName', state.lastName ? '' : 'Please enter a last name.') && ok;
+    ok = showError('err-chapterName', state.chapterName ? '' : "Please enter your chapter's name.") && ok;
+    ok = showError('err-photo', state.photo ? '' : 'Please add a photograph.') && ok;
+    return ok;
+  }
+
+  function validateStep1() {
+    readContact();
+    var ok = true;
     var phone = normalizePhone(state.phone);
     var phoneMsg = '';
     if (!phone) phoneMsg = 'Please enter a WhatsApp number.';
@@ -416,7 +412,6 @@
     else if (!EMAIL_RE.test(state.email)) emailMsg = 'Enter a valid email address.';
     ok = showError('err-email', emailMsg) && ok;
     ok = showError('err-city', state.city ? '' : 'Please enter a city.') && ok;
-    ok = showError('err-photo', state.photo ? '' : 'Please add a professional photo.') && ok;
     return ok;
   }
 
@@ -424,16 +419,13 @@
     var food = document.querySelector('input[name="food"]:checked');
     state.food = food ? food.value : '';
     state.special = $('special').value.trim();
+    readCompanion();
     var ok = showError('err-food', state.food ? '' : 'Please choose a food preference.');
-    var guestMsg = '';
-    state.guests.forEach(function (g, i) {
-      if (!g.food) guestMsg = 'Please choose a food preference for guest ' + (i + 1) + '.';
-    });
-    ok = showError('err-guests', guestMsg) && ok;
     var childMsg = '';
-    state.children.forEach(function (c, i) {
-      if (!c.age) childMsg = 'Please select an age for child ' + (i + 1) + '.';
-      else if (!c.food) childMsg = 'Please choose a food preference for child ' + (i + 1) + '.';
+    state.children.forEach(function (child, i) {
+      if (!child.relation || !child.ageGroup) {
+        childMsg = 'Choose son or daughter and an age for child ' + (i + 1) + ', or remove that child.';
+      }
     });
     ok = showError('err-children', childMsg) && ok;
     return ok;
@@ -472,10 +464,12 @@
   }
 
   function renderReview() {
-    readFormBasics();
+    readIdentity();
+    readContact();
     var food = document.querySelector('input[name="food"]:checked');
     state.food = food ? food.value : state.food;
     state.special = $('special').value.trim();
+    readCompanion();
     var mount = $('review-mount');
     mount.innerHTML = '';
 
@@ -484,10 +478,11 @@
         var grid = document.createElement('dl');
         grid.className = 'review-grid';
         grid.appendChild(dl('Name', state.firstName + ' ' + state.lastName));
+        grid.appendChild(dl("Chapter's name", state.chapterName));
         grid.appendChild(dl('WhatsApp', normalizePhone(state.phone)));
         grid.appendChild(dl('Email', state.email));
         grid.appendChild(dl('City', state.city));
-        grid.appendChild(dl('Organization', state.organization));
+        grid.appendChild(dl('Business / company name', state.organization));
         grid.appendChild(dl('Designation', state.designation));
         block.appendChild(grid);
       })
@@ -511,26 +506,10 @@
       reviewSection('Food and attendees', 2, function (block) {
         var grid = document.createElement('dl');
         grid.className = 'review-grid';
-        grid.appendChild(dl('Your food', foodLabel(state.food)));
-        grid.appendChild(dl('Additional members', String(state.additionalMembers)));
-        grid.appendChild(dl('Children', String(state.childrenCount)));
-        grid.appendChild(dl('Total attendees', String(totalAttendees())));
-        if (state.guests.length) {
-          var guestText = state.guests
-            .map(function (g, i) {
-              return (g.name || 'Guest ' + (i + 1)) + ' · ' + foodLabel(g.food);
-            })
-            .join('; ');
-          grid.appendChild(dl('Guests', guestText));
-        }
-        if (state.children.length) {
-          var childText = state.children
-            .map(function (c, i) {
-              return (c.name || 'Child ' + (i + 1)) + ' · ' + ageLabel(c.age) + ' · ' + foodLabel(c.food);
-            })
-            .join('; ');
-          grid.appendChild(dl('Children details', childText));
-        }
+        grid.appendChild(dl('Food preference', foodLabel(state.food)));
+        grid.appendChild(dl('Coming with you', comingWithLabel()));
+        grid.appendChild(dl('Children', childDetailList() || 'None'));
+        grid.appendChild(dl('Total persons', String(totalAttendees())));
         grid.appendChild(dl('Special requirements', state.special));
         block.appendChild(grid);
       })
@@ -743,21 +722,69 @@
 
   function resetAll() {
     state = defaultState();
+    $('identity-form').reset();
     $('reg-form').reset();
     $('photo-preview').textContent = 'Photo';
-    $('photo-preview').querySelector('img') && $('photo-preview').querySelector('img').remove();
-    $('guest-count').textContent = '0';
-    $('child-count').textContent = '0';
-    $('guest-fields').innerHTML = '';
-    $('child-fields').innerHTML = '';
+    var previewImg = $('photo-preview').querySelector('img');
+    if (previewImg) previewImg.remove();
     lastRecord = null;
     clearErrors();
+    syncChildCounts();
+    updateTotal();
     showScreen('attend');
     showStep(1);
   }
 
-  function persistRegistration(record) {
-    return SparshDB.add(record)
+  function agesFromChildren(children) {
+    var ages = { '0-3': 0, '4-8': 0, '9-15': 0, '16+': 0 };
+    children.forEach(function (child) {
+      if (ages[child.ageGroup] != null) ages[child.ageGroup] += 1;
+    });
+    return ages;
+  }
+
+  function buildRecord(code, attending) {
+    var children = attending ? completeChildren() : [];
+    var record = {
+      id: state.draftId || crypto.randomUUID(),
+      registrationCode: code,
+      attending: attending,
+      firstName: state.firstName,
+      lastName: state.lastName,
+      chapterName: state.chapterName,
+      email: attending ? state.email : '',
+      city: attending ? state.city : '',
+      organization: attending ? state.organization : '',
+      designation: attending ? state.designation : '',
+      photo: state.photo,
+      foodPreference: attending ? state.food : '',
+      companion: attending ? state.companion : '',
+      withSpouse: attending ? !!state.companion : false,
+      additionalMembers: attending && state.companion ? 1 : 0,
+      guests: attending && state.companion ? [{ name: companionLabel(state.companion) }] : [],
+      childrenByAge: attending ? agesFromChildren(children) : { '0-3': 0, '4-8': 0, '9-15': 0, '16+': 0 },
+      childrenCount: children.length,
+      children: children.map(function (child) {
+        return {
+          relation: child.relation,
+          ageGroup: child.ageGroup,
+          label: ageLabelById(child.ageGroup)
+        };
+      }),
+      specialRequirements: attending ? state.special : '',
+      totalAttendees: attending ? 1 + (state.companion ? 1 : 0) + children.length : 0,
+      createdAt: state.draftCreatedAt || new Date().toISOString(),
+      checkedIn: false,
+      checkedInAt: null,
+      synced: false
+    };
+    if (attending) record.phone = normalizePhone(state.phone);
+    return record;
+  }
+
+  function persistRegistration(record, updating) {
+    var write = updating ? SparshDB.put(record) : SparshDB.add(record);
+    return write
       .then(function (saved) {
         SparshBackup.sendRegistration(saved).then(function (result) {
           if (result && (result.ok || result.opaque) && saved.id) {
@@ -784,8 +811,64 @@
       });
   }
 
+  function rememberDraft(record) {
+    state.draftId = record.id;
+    state.draftCode = record.registrationCode;
+    state.draftCreatedAt = record.createdAt;
+  }
+
+  function setAttendButtons(disabled) {
+    $('btn-yes').disabled = disabled;
+    $('btn-no').disabled = disabled;
+  }
+
+  function openRegistration() {
+    if (!validateIdentity()) return;
+    showError('err-attend', '');
+    var line = $('registrant-line');
+    if (line) line.textContent = state.firstName + ' ' + state.lastName + ' · ' + state.chapterName;
+    showScreen('form');
+    showStep(1);
+  }
+
+  function saveDecline() {
+    if (!validateIdentity()) return;
+    showError('err-attend', '');
+    setAttendButtons(true);
+    var codePromise = state.draftCode ? Promise.resolve(state.draftCode) : uniqueCode();
+    codePromise
+      .then(function (code) {
+        var record = buildRecord(code, false);
+        return persistRegistration(record, !!state.draftId);
+      })
+      .then(function (result) {
+        var saved = result && result.record ? result.record : null;
+        if (!saved) return;
+        rememberDraft(saved);
+        $('decline-saved').textContent =
+          saved.firstName +
+          ' ' +
+          saved.lastName +
+          ' · ' +
+          saved.chapterName +
+          '. Your name, chapter, and photo have been saved.';
+        showScreen('decline');
+      })
+      .catch(function () {
+        showError('err-attend', 'Could not save these details. Please try again.');
+      })
+      .then(function () {
+        setAttendButtons(false);
+      });
+  }
+
   function submitRegistration() {
     clearErrors();
+    if (!validateIdentity()) {
+      showError('err-attend', 'Please add your name, chapter, and photo before submitting.');
+      showScreen('attend');
+      return;
+    }
     if (!validateStep1() || !validateStep2()) {
       showError('err-submit', 'Please complete the highlighted fields before submitting.');
       if (!validateStep1()) showStep(1);
@@ -803,44 +886,21 @@
         return null;
       })
       .then(function (existing) {
-        if (existing) {
+        if (existing && existing.id !== state.draftId) {
           showError('err-submit', 'This number is already registered for Sparsh 2027.');
           throw new Error('duplicate');
         }
-        return uniqueCode();
+        return state.draftCode ? state.draftCode : uniqueCode();
       })
       .then(function (code) {
-        var record = {
-          id: crypto.randomUUID(),
-          registrationCode: code,
-          firstName: state.firstName,
-          lastName: state.lastName,
-          phone: phone,
-          email: state.email,
-          city: state.city,
-          organization: state.organization,
-          designation: state.designation,
-          photo: state.photo,
-          foodPreference: state.food,
-          additionalMembers: state.additionalMembers,
-          guests: state.guests.map(function (g) {
-            return { name: g.name.trim(), foodPreference: g.food };
-          }),
-          childrenCount: state.childrenCount,
-          children: state.children.map(function (c) {
-            return { name: c.name.trim(), age: c.age, foodPreference: c.food };
-          }),
-          specialRequirements: state.special,
-          totalAttendees: totalAttendees(),
-          createdAt: new Date().toISOString(),
-          checkedIn: false,
-          checkedInAt: null,
-          synced: false
-        };
-        return persistRegistration(record);
+        var record = buildRecord(code, true);
+        return persistRegistration(record, !!state.draftId);
       })
       .then(function (result) {
-        if (result && result.record) showSuccess(result.record);
+        if (result && result.record) {
+          rememberDraft(result.record);
+          showSuccess(result.record);
+        }
       })
       .catch(function (err) {
         if (err && err.message === 'duplicate') return;
@@ -861,14 +921,12 @@
     window.addEventListener('online', updateNetBadge);
     window.addEventListener('offline', updateNetBadge);
 
-    $('btn-yes').addEventListener('click', function () {
-      showScreen('form');
-      showStep(1);
-    });
-    $('btn-no').addEventListener('click', function () {
-      showScreen('decline');
-    });
+    $('btn-yes').addEventListener('click', openRegistration);
+    $('btn-no').addEventListener('click', saveDecline);
     $('btn-back-attend').addEventListener('click', function () {
+      showScreen('attend');
+    });
+    $('btn-back-identity').addEventListener('click', function () {
       showScreen('attend');
     });
 
@@ -885,18 +943,26 @@
       showStep(2);
     });
 
-    $('guest-minus').addEventListener('click', function () {
-      setCount('guest', state.additionalMembers - 1);
+    document.querySelectorAll('input[name="companion"]').forEach(function (input) {
+      input.addEventListener('click', function () {
+        if (state.companion === input.value) {
+          input.checked = false;
+          state.companion = '';
+        } else {
+          state.companion = input.value;
+        }
+        updateTotal();
+      });
     });
-    $('guest-plus').addEventListener('click', function () {
-      setCount('guest', state.additionalMembers + 1);
+    $('child-list').addEventListener('click', function (ev) {
+      var btn = ev.target.closest('button[data-age]');
+      if (!btn || btn.disabled) return;
+      var age = btn.getAttribute('data-age');
+      var rel = btn.getAttribute('data-rel');
+      setKidCount(age, rel, countKids(age, rel) + Number(btn.getAttribute('data-dir')));
     });
-    $('child-minus').addEventListener('click', function () {
-      setCount('child', state.childrenCount - 1);
-    });
-    $('child-plus').addEventListener('click', function () {
-      setCount('child', state.childrenCount + 1);
-    });
+    syncChildCounts();
+    updateTotal();
 
     $('photo').addEventListener('change', function (ev) {
       var file = ev.target.files && ev.target.files[0];
@@ -919,6 +985,9 @@
         });
     });
 
+    $('identity-form').addEventListener('submit', function (ev) {
+      ev.preventDefault();
+    });
     $('reg-form').addEventListener('submit', function (ev) {
       ev.preventDefault();
       submitRegistration();
