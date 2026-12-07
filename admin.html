@@ -6,20 +6,23 @@
   <meta name="theme-color" content="#3d0c16">
   <meta name="description" content="Sparsh 2027 admin dashboard — check-in, reports, and local backup.">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="Sparsh Admin">
+  <meta name="apple-mobile-web-app-title" content="Sparsh 2027">
   <meta name="robots" content="noindex">
   <title>Sparsh 2027 — Admin</title>
-  <link rel="manifest" href="manifest.json">
+  <link rel="manifest" href="manifest-admin.json">
   <link rel="icon" href="icons/icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="style.css?v=22">
+  <link rel="stylesheet" href="style.css?v=24">
 </head>
 <body class="admin-body">
   <a class="skip-link" href="#main">Skip to dashboard</a>
 
   <header class="desk-bar">
     <div class="desk-brand">
-      <img src="images/logo.png" width="1600" height="728" alt="Sparsh 2027">
+      <span class="desk-logos">
+        <img class="pbn-mark" src="images/pbn-logo.png" width="1024" height="236" alt="Patel Business Network">
+        <img src="images/logo.png" width="1600" height="728" alt="Sparsh 2027">
+      </span>
       <span>Desk</span>
     </div>
     <div id="net-badge" class="net-badge" role="status" aria-live="polite">Online</div>
@@ -27,6 +30,11 @@
 
   <div class="page">
     <main id="main" class="wrap wrap-wide">
+      <section class="card install-card" id="install-card">
+        <h2>Add Sparsh 2027 to Home Screen</h2>
+        <p id="install-note">Saves this desk on your phone. Open it from the icon next time — the pages stay stored here, so you don't have to enter the link again.</p>
+        <button type="button" class="btn btn-gold" id="btn-install">Add to Home Screen</button>
+      </section>
       <section id="pin-screen" class="pin-screen">
         <div class="card pin-card">
           <p class="desk-kicker">Sparsh 2027</p>
@@ -144,6 +152,6 @@
   <script src="lib/jsQR.js"></script>
   <script src="db.js?v=14"></script>
   <script src="backup.js?v=14"></script>
-  <script src="admin.js?v=20"></script>
+  <script src="admin.js?v=24"></script>
 </body>
 </html>

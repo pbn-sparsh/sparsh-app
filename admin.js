@@ -739,7 +739,50 @@
       });
   }
 
+  function setupInstall() {
+    var note = $('install-note');
+    var btn = $('btn-install');
+    if (!note || !btn) return;
+
+    var standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    if (standalone) {
+      note.textContent = 'This desk is saved on your home screen. Open Sparsh 2027 from the icon — the pages stay stored on this phone.';
+      btn.classList.add('hidden');
+      return;
+    }
+
+    var ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    if (ios) {
+      note.textContent = 'On iPhone or iPad, tap Share, then Add to Home Screen. Sparsh 2027 stays on this phone, so you can open the desk without typing the link.';
+      btn.classList.add('hidden');
+      return;
+    }
+
+    var deferred = null;
+    window.addEventListener('beforeinstallprompt', function (ev) {
+      ev.preventDefault();
+      deferred = ev;
+    });
+
+    btn.addEventListener('click', function () {
+      if (!deferred) {
+        note.textContent = 'In the browser menu, choose Install app or Add to Home Screen. Sparsh 2027 then opens from the icon, with the pages stored on this device.';
+        return;
+      }
+      var promptEvent = deferred;
+      deferred = null;
+      promptEvent.prompt();
+      promptEvent.userChoice.then(function (choice) {
+        if (choice && choice.outcome === 'accepted') {
+          btn.classList.add('hidden');
+          note.textContent = 'Sparsh 2027 is on your home screen. Open it from the icon next time.';
+        }
+      });
+    });
+  }
+
   function bind() {
+    setupInstall();
     updateNetBadge();
     window.addEventListener('online', updateNetBadge);
     window.addEventListener('offline', updateNetBadge);

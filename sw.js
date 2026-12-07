@@ -1,5 +1,5 @@
 /* Sparsh 2027 service worker — caches the full app for offline use. */
-var CACHE = 'sparsh-2027-v22';
+var CACHE = 'sparsh-2027-v24';
 
 var ASSETS = [
   './',
@@ -11,6 +11,7 @@ var ASSETS = [
   './db.js',
   './style.css',
   './manifest.json',
+  './manifest-admin.json',
   './lib/qrcode.min.js',
   './lib/jsQR.js',
   './fonts/inter-400.woff2',
@@ -20,7 +21,8 @@ var ASSETS = [
   './icons/icon-512.png',
   './icons/apple-touch-icon.png',
   './images/bg.jpg',
-  './images/logo.png'
+  './images/logo.png',
+  './images/pbn-logo.png'
 ];
 
 function cacheAsset(cache, url) {

@@ -203,6 +203,18 @@ h3,
   filter: drop-shadow(0 10px 28px rgba(0, 0, 0, 0.4));
 }
 
+.pbn-logo {
+  width: min(320px, 78%);
+  margin: 0 auto 10px;
+}
+
+.pbn-logo img {
+  width: 100%;
+  height: auto;
+  display: block;
+  filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.35));
+}
+
 .hero-admin .hero-logo {
   max-width: 420px;
 }
@@ -1598,13 +1610,24 @@ body.admin-body .net-badge {
   min-width: 0;
 }
 
+.desk-logos {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+}
+
 .desk-brand img {
   width: auto;
-  height: 36px;
+  height: 40px;
   display: block;
 }
 
-.desk-brand span {
+.desk-brand .pbn-mark {
+  height: 18px;
+}
+
+.desk-brand > span:last-child {
   padding-left: 12px;
   border-left: 1px solid rgba(255, 253, 248, 0.22);
   font-size: 0.78rem;
@@ -1621,6 +1644,25 @@ body.admin-body .wrap-wide {
 
 body.admin-body .footer-note {
   color: var(--ink-muted);
+}
+
+.install-card {
+  margin-bottom: 18px;
+  padding: 18px 20px;
+}
+
+.install-card h2 {
+  margin: 0 0 6px;
+  font-size: 1.15rem;
+}
+
+.install-card p {
+  margin: 0 0 14px;
+  color: var(--ink-muted);
+}
+
+.install-card .btn {
+  width: auto;
 }
 
 .desk-kicker {
@@ -1828,7 +1870,7 @@ body.admin-body .pill {
     padding-inline: 14px;
   }
 
-  .desk-brand span {
+  .desk-brand > span:last-child {
     display: none;
   }
 
