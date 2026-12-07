@@ -161,7 +161,6 @@ export default function Dashboard({ online }: { online: boolean }) {
       overrides: entries.filter((e) => e.override).length,
       dupPhones: [...phoneCount.values()].filter((n) => n > 1).length,
       chapters, cities, timeline, peak, over,
-      missingChapters: chapters.filter((c) => c.reg > 0 && c.arr === 0),
     };
   }, [data]);
 
@@ -176,7 +175,6 @@ export default function Dashboard({ online }: { online: boolean }) {
     // "pending" only when scans are really waiting; a device that has just gone quiet is "Silent"
     return { ...d, ageMin, bad: stuck > 0 || ageMin > 10, status: stuck > 0 ? `${stuck} pending` : ageMin > 10 ? 'Silent' : 'OK' };
   });
-  const incomplete = health.filter((h) => h.bad);
   // set-up mistakes among the phones that are active now
   const active = health.filter((h) => h.ageMin <= 10);
   const repeated = (values: string[]) => [...new Set(values.filter((v, i) => v && values.indexOf(v) !== i))];
@@ -187,11 +185,6 @@ export default function Dashboard({ online }: { online: boolean }) {
 
   return (
     <>
-      {incomplete.length > 0 && (
-        <p className="alert warn">
-          Data may be incomplete: {incomplete.map((h) => `${h.name} (${h.status}, last heard ${h.ageMin} min ago)`).join('; ')}
-        </p>
-      )}
       <section className="card">
         <div className="row-between">
           <h2>Overview</h2>
@@ -226,8 +219,6 @@ export default function Dashboard({ online }: { online: boolean }) {
       <section className="card">
         <h2>Chapters</h2>
         <Bars rows={m.chapters.map((c) => ({ label: c.name, a: c.reg, b: c.arr }))} />
-        {m.missingChapters.length > 0 && <p className="muted small">No one arrived yet from: {m.missingChapters.map((c) => c.name).join(', ')}</p>}
-        {m.chapters.some((c) => c.reg === 0) && <p className="muted small">No registrations: {m.chapters.filter((c) => c.reg === 0).map((c) => c.name).join(', ')}</p>}
       </section>
       <section className="card">
         <h2>Cities</h2>

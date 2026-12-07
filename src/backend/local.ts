@@ -3,7 +3,7 @@
 import { kvGet, kvSet } from '../kv';
 import type { DeviceStatus, Entry, GateGuest, Session, StaffMember, Suggestion } from '../model';
 import type { FormData, Registration } from '../types';
-import { DuplicateError, type Backend } from './types';
+import { DuplicateError, DuplicatePersonError, type Backend } from './types';
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const makeCode = () => {
@@ -25,6 +25,8 @@ export const localBackend: Backend = {
   async submitRegistration(form: FormData) {
     const all = await kvGet<Registration[]>('srv.regs', []);
     if (all.some((r) => r.source === 'online' && r.phone === form.phone)) throw new DuplicateError();
+    const same = await this.personRegistered(form.fullName, form.chapterId);
+    if (same) throw new DuplicatePersonError(same);
     const reg: Registration = { ...form, id: crypto.randomUUID(), code: makeCode(), createdAt: new Date().toISOString(), source: 'online' };
     await kvSet('srv.regs', [...all, reg]);
     return reg;
@@ -40,6 +42,11 @@ export const localBackend: Backend = {
     const reg = { ...old, ...form, updatedAt: new Date().toISOString() };
     await kvSet('srv.regs', all.map((r) => (r === old ? reg : r)));
     return reg;
+  },
+  async personRegistered(fullName, chapterId) {
+    const key = (s: string) => s.trim().replace(/\s+/g, ' ').toLowerCase();
+    const r = (await kvGet<Registration[]>('srv.regs', [])).find((x) => x.source === 'online' && x.chapterId === chapterId && key(x.fullName) === key(fullName));
+    return r ? r.phone.slice(-4) : null;
   },
   async isRegistered(phone) {
     return (await kvGet<Registration[]>('srv.regs', [])).some((r) => r.source === 'online' && r.phone === phone);

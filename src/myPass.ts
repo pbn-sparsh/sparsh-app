@@ -24,4 +24,5 @@ export async function dropPass(code: string) {
   await kvSet('my.passes', all);
 }
 
-export const passUrl = (code: string) => `/pass#${code}`;
+/** `add`: the person asked to put it on the Home Screen. */
+export const passUrl = (code: string, add = false) => `/pass${add ? '?add' : ''}#${code}`;

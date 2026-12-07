@@ -7,9 +7,10 @@ import FamilyStep from './FamilyStep';
 import { childCount, childList, companionLabel, emptyDetails, type Details } from './family';
 import FindPass from './FindPass';
 import { dropPass, passUrl, savePass } from './myPass';
+import { isInstalled, promptInstall } from './install';
 import PhotoCropper from './PhotoCropper';
 import { passBlob, savePassBlob } from './pass';
-import { backend, DuplicateError, EditClosedError, RateLimitError } from './backend';
+import { backend, DuplicateError, DuplicatePersonError, EditClosedError, RateLimitError } from './backend';
 import { clearDraft, loadDraft, saveDraft } from './storage';
 import type { FormData, Registration } from './types';
 import { emptyForm } from './types';
@@ -102,6 +103,11 @@ function Pass({ reg, onReady }: { reg: Registration; onReady: (b: Blob) => void 
   return url ? <img className="pass" src={url} alt={`Sparsh 2027 pass: ${reg.fullName}, ${reg.code}`} /> : <p className="muted">…</p>;
 }
 
+// Android: opens the phone's own install box right here. iPhone and others have none, so the pass page shows the steps.
+async function addHome(code: string) {
+  if (!(await promptInstall())) location.assign(passUrl(code, true));
+}
+
 export default function App() {
   const initial = loadDraft();
   const [form, setForm] = useState<FormData>(initial.form);
@@ -158,11 +164,27 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phone, step]);
 
-  function answer(attending: boolean) {
+  // The same name in the same chapter is already registered with another number. The message
+  // belongs to the details it was found for, so it goes away as soon as they are changed.
+  const [sameFound, setSameFound] = useState({ key: '', last4: '' });
+  const personKey = `${form.fullName.trim().toLowerCase()}|${form.chapterId}`;
+  const samePerson = !editing && sameFound.key === personKey ? sameFound.last4 : '';
+
+  async function answer(attending: boolean) {
     const e = validateStart(form);
     setErrors(e);
     setSubmitError('');
     if (Object.keys(e).length) return;
+    if (!editing && backend && navigator.onLine) {
+      setChecking(true);
+      // no answer within 4 s: carry on, the server checks again on submit
+      const found = await Promise.race([
+        backend.personRegistered(form.fullName.trim(), form.chapterId).catch(() => null),
+        new Promise<null>((r) => setTimeout(r, 4000, null)),
+      ]);
+      setChecking(false);
+      if (found) return setSameFound({ key: personKey, last4: found });
+    }
     set('attending', attending);
     setStep(2);
   }
@@ -201,7 +223,7 @@ export default function App() {
       setDone(reg);
       setStep(5);
     } catch (err) {
-      setSubmitError(err instanceof EditClosedError ? T.editClosed : err instanceof DuplicateError ? T.duplicate : err instanceof RateLimitError ? T.tooMany : T.needInternet);
+      setSubmitError(err instanceof DuplicatePersonError ? T.samePerson(err.last4) : err instanceof EditClosedError ? T.editClosed : err instanceof DuplicateError ? T.duplicate : err instanceof RateLimitError ? T.tooMany : T.needInternet);
     } finally {
       setBusy(false);
     }
@@ -220,7 +242,6 @@ export default function App() {
       <header className="hero">
         <img className="pbn" src="/images/pbn-logo.svg" alt="PBN – Patel Business Network" width={1057} height={244} />
         <img src="/images/logo.png" alt="Sparsh 2027" />
-        <p>{T.eventLine}</p>
       </header>
       <main className="wrap">
         {!backend && <p className="alert bad">Backend is not configured (missing Supabase keys).</p>}
@@ -289,12 +310,13 @@ export default function App() {
                 </div>
                 <p className="muted small">{T.privacy}</p>
                 {Object.values(errors).some(Boolean) && <p className="error">{T.checkAbove}</p>}
+                {samePerson && <p className="alert bad" role="alert">{T.samePerson(samePerson)}</p>}
                 <div className="choices">
-                  <button type="button" className="btn gold choice" onClick={() => answer(true)}>
+                  <button type="button" className="btn gold choice" disabled={checking || !!samePerson} onClick={() => answer(true)}>
                     {T.attendYes}
                     <small>{T.attendYesSub}</small>
                   </button>
-                  <button type="button" className="btn ghost choice" onClick={() => answer(false)}>
+                  <button type="button" className="btn ghost choice" disabled={checking || !!samePerson} onClick={() => answer(false)}>
                     {T.attendNo}
                   </button>
                 </div>
@@ -396,7 +418,7 @@ export default function App() {
                 <Pass reg={done} onReady={setFileBlob} />
                 <p className="muted">{T.passHint} {T.changeNote}</p>
                 <button type="button" className="btn gold block" onClick={() => fileBlob && savePassBlob(done.code, fileBlob)} disabled={!fileBlob}>{T.passDownload}</button>
-                <a className="btn maroon block as-link" href={passUrl(done.code)}>{T.addHome}</a>
+                {!isInstalled() && <button type="button" className="btn maroon block" onClick={() => addHome(done.code)}>{T.addHome}</button>}
               </>
             )}
             {!done.attending && <p className="muted">{T.changeNote}</p>}

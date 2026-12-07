@@ -2,7 +2,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { DeviceStatus, Entry, GateGuest, Session, StaffMember, Suggestion } from '../model';
 import { emptyDetails } from '../family';
 import type { FormData, PassData, Registration } from '../types';
-import { DuplicateError, EditClosedError, RateLimitError, type Backend } from './types';
+import { DuplicateError, DuplicatePersonError, EditClosedError, RateLimitError, type Backend } from './types';
 
 const url = import.meta.env.VITE_SUPABASE_URL as string;
 const anon = import.meta.env.VITE_SUPABASE_ANON_KEY as string;
@@ -84,6 +84,8 @@ function uploadHd(hd: string, name: string) {
 
 function guestError(message: string): Error | null {
   if (/duplicate_phone/.test(message)) return new DuplicateError();
+  const person = /duplicate_person (\d{4})/.exec(message);
+  if (person) return new DuplicatePersonError(person[1]);
   if (/rate_limited/.test(message)) return new RateLimitError();
   if (/edit_closed/.test(message)) return new EditClosedError();
   return null;
@@ -190,6 +192,11 @@ export const supabaseBackend: Backend = {
     const { data, error } = await sb().rpc('phone_registered', { p_phone: phone });
     if (error) throw error;
     return data === true;
+  },
+  async personRegistered(fullName, chapterId) {
+    const { data, error } = await sb().rpc('person_registered', { p_name: fullName, p_chapter: chapterId });
+    if (error) throw error;
+    return (data as string | null) ?? null;
   },
   async sendSuggestion(name, text) {
     const { error } = await sb().from('suggestions').insert({ name, text });

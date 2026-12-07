@@ -35,8 +35,9 @@ function downloadCsv(rows: GateGuest[], log: Log, contacts: Contacts) {
     contacts[g.id]?.email ?? '', contacts[g.id]?.address ?? '', companionLabel(g.details?.companion ?? ''),
     ...(g.details?.children ?? Array(8).fill('')),
   ].map(csvCell).join(','));
-  // BOM so Excel reads Gujarati names correctly
-  const blob = new Blob(['﻿' + [head.join(','), ...lines].join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  // BOM so Excel reads Gujarati names correctly. Some phone apps ignore it, so our own dashes and dots go as plain ones.
+  const text = [head.join(','), ...lines].join('\r\n').replace(/[–—]/g, '-').replace(/·/g, '|');
+  const blob = new Blob(['\ufeff' + text], { type: 'text/csv;charset=utf-8' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = `sparsh-2027-guests-${new Date().toISOString().slice(0, 10)}.csv`;

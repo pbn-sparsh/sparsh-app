@@ -11,6 +11,8 @@ export default function PassPage() {
   const [pass, setPass] = useState<PassData | null>(null);
   const [image, setImage] = useState('');
   const [file, setFile] = useState<Blob | null>(null);
+  // came here by tapping "Add Pass to Home Screen" (read now: the address is tidied once the pass shows)
+  const [asked] = useState(() => new URLSearchParams(location.search).has('add'));
   const [state, setState] = useState<'loading' | 'ok' | 'none' | 'offline'>('loading');
 
   useEffect(() => {
@@ -66,7 +68,7 @@ export default function PassPage() {
               <img className="pass" src={image} alt={`Sparsh 2027 pass: ${pass.fullName}, ${pass.code}`} />
               <p className="muted small">{T.passHint} {T.passOffline}</p>
               <button type="button" className="btn gold block" onClick={() => file && savePassBlob(pass.code, file)} disabled={!file}>{T.passDownload}</button>
-              <InstallButton label={T.addHome} hint={T.passAfterAdd} storageKey="sparsh2027.hideInstallPass" />
+              <InstallButton label={T.addHome} hint={T.passAfterAdd} storageKey="sparsh2027.hideInstallPass" asked={asked} />
             </>
           )}
           <a className="link center" href="/">{T.backHome}</a>

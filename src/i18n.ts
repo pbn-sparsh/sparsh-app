@@ -1,6 +1,5 @@
 // Text of the guest pages, in simple English.
 export const T = {
-  eventLine: 'A gathering of hearts. An evening to remember.',
   eventDate: 'Sunday, 3 January 2027',
   eventTime: '1 PM Onwards',
   venue: 'Sampada Festivity, Surat',
@@ -94,4 +93,5 @@ export const T = {
   editClosed: 'The last date to edit (26 December 2026) has passed. Please contact the Sparsh team.',
   phoneLocked: 'To change the number, contact the Sparsh team.',
   updated: 'Your response is updated.',
+  samePerson: (last4: string) => `These details (name, surname and chapter) are already registered with the number ******${last4}. To make changes, use Edit your response. If this is not you, contact the Sparsh team.`,
 };

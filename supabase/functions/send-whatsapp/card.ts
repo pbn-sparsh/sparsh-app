@@ -33,7 +33,7 @@ function arch(pad: number): string {
 export const CARD = {
   W,
   H,
-  logo: { x: 244, y: 38, w: 412, h: 188 },
+  logo: { x: 230, y: 42, w: 440, h: 200 },
   /** The photo fills this box and is cut to the arch. */
   photo: { x: CX - 168, y: 306, w: 336, h: 362, clip: arch(0) },
 };
@@ -98,7 +98,7 @@ export function cardSvg(
   const { logo, photo } = CARD;
 
   // the ticket: ivory card with a notch on each side and a tear line
-  const t = { x: 118, y: 912, w: 664, h: 570, r: 30, notch: 1000 };
+  const t = { x: 118, y: 862, w: 664, h: 614, r: 30, notch: 962 };
   const right = t.x + t.w;
   const bottom = t.y + t.h;
   const ticket =
@@ -109,7 +109,7 @@ export function cardSvg(
   // the QR stays plain dark squares on white: it has to scan first time at the gate
   const box = 380;
   const bx = (W - box) / 2;
-  const by = 1020;
+  const by = 986;
   const cell = Math.floor((box - 28) / modules.size);
   const off = (box - cell * modules.size) / 2;
   let qr = '';
@@ -122,13 +122,12 @@ export function cardSvg(
     .map(([x, y, sx, sy]) => `<path d="M${x} ${y + sy * 52}V${y}H${x + sx * 52}" fill="none" stroke="#b8892a" stroke-width="5" stroke-linecap="round"/>`)
     .join('');
 
-  const garland = (y: number, lift: number, opacity: number) => dots(`M30 ${y}C180 ${y - lift} 310 ${y + lift} ${CX} ${y}S720 ${y - lift} 870 ${y}`, 3.2, opacity);
   const flourish = (y: number, gap: number, reach: number) =>
     [-1, 1]
       .map((s) => `<path d="M${CX + s * gap} ${y}H${CX + s * reach}" stroke="url(#fade${s > 0 ? 'R' : 'L'})" stroke-width="2.5"/>` + diamond(CX + s * gap, y, 6) + diamond(CX + s * (gap + 15), y, 3.5))
       .join('');
 
-  const admit = `ADMIT  ${d.adults} ${d.adults === 1 ? 'ADULT' : 'ADULTS'}${d.kids ? `  ·  ${d.kids} ${d.kids === 1 ? 'KID' : 'KIDS'}` : ''}`;
+  const counts = `${d.adults} ${d.adults === 1 ? 'ADULT' : 'ADULTS'}${d.kids ? `  ·  ${d.kids} ${d.kids === 1 ? 'KID' : 'KIDS'}` : ''}`; // big, so the gate can read it at a glance
   const hasPhoto = /^data:image\/(jpeg|png);base64,[A-Za-z0-9+/=]+$/.test(images.photo ?? '');
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
@@ -143,11 +142,9 @@ export function cardSvg(
 <clipPath id="window"><path d="${photo.clip}"/></clipPath>
 </defs>
 ${background()}
-${garland(1494, 12, 0.55)}
 <rect x="18" y="18" width="${W - 36}" height="${H - 36}" rx="26" fill="none" stroke="url(#gold)" stroke-width="4"/>
 <rect x="30" y="30" width="${W - 60}" height="${H - 60}" rx="17" fill="none" stroke="${GOLD}" stroke-opacity="0.45" stroke-width="1.5"/>
 ${images.logo ? `<image href="${images.logo}" x="${logo.x}" y="${logo.y}" width="${logo.w}" height="${logo.h}"/>` : ''}
-${text('A gathering of hearts. An evening to remember.', 248, 25, CREAM, 700, 0.5)}
 <path d="${arch(0)}" fill="#7a1a2c"/>
 ${hasPhoto ? `<image href="${images.photo}" x="${photo.x}" y="${photo.y}" width="${photo.w}" height="${photo.h}" preserveAspectRatio="xMidYMid slice" clip-path="url(#window)"/>` : flower(CX, 500, 70, GOLD, 0.7)}
 <path d="${arch(5)}" fill="none" stroke="url(#gold)" stroke-width="10"/>
@@ -158,17 +155,15 @@ ${[-1, 1].map((s) => flower(CX + s * 220, 668, 24) + flower(CX + s * 258, 668, 1
 <path d="M${CX - 205} 697H${CX + 205}" stroke="url(#gold)" stroke-width="5" stroke-linecap="round"/>
 ${text(d.name, 762, 60, CREAM, 800)}
 ${text(d.chapter.toUpperCase(), 801, 25, GOLD_LIGHT, 700, 6)}
-${flourish(824, 20, 300)}${flower(CX, 824, 11)}
-${text('SUNDAY, 3 JANUARY 2027  ·  1 PM ONWARDS', 862, 27, GOLD_LIGHT, 800, 1)}
-${text('Sampada Festivity, Surat', 894, 25, CREAM, 700, 1)}
+${flourish(830, 20, 300)}${flower(CX, 830, 11)}
 <path d="${ticket}" fill="#140104" fill-opacity="0.35" transform="translate(0 10)"/>
 <path d="${ticket}" fill="${IVORY}" stroke="url(#gold)" stroke-width="5"/>
-${text(admit, 975, 31, WINE, 800, 2)}
+${text(counts, 930, 50, WINE, 800, 1)}
 <path d="M${t.x + 40} ${t.notch}H${right - 40}" stroke="#b8892a" stroke-width="2.5" stroke-dasharray="9 9"/>
 <rect x="${bx}" y="${by}" width="${box}" height="${box}" rx="18" fill="#ffffff"/>
 <path d="${qr}" fill="#2a0610"/>
 ${brackets}
-${text(d.code, 1444, 34, WINE, 800, 5)}
-${text('SHOW THIS QR AT THE ENTRY GATE', 1470, 18, '#8a6416', 700, 4)}
+${text(d.code, 1414, 34, WINE, 800, 5)}
+${text('SHOW THIS QR AT THE ENTRY GATE', 1444, 18, '#8a6416', 700, 4)}
 </svg>`;
 }

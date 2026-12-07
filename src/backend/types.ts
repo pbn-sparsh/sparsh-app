@@ -8,6 +8,8 @@ export interface Backend {
   sendSuggestion(name: string, text: string): Promise<void>;
   /** Whether this 10 digit number already has an online registration. */
   isRegistered(phone: string): Promise<boolean>;
+  /** Last 4 digits of the number already registered with this name and chapter, or null. */
+  personRegistered(fullName: string, chapterId: string): Promise<string | null>;
   /** A member's own earlier response (number and chapter), ready to edit; null when nothing matches. */
   findResponse(phone: string, chapterId: string): Promise<FormData | null>;
   /** Saves an edited response (form.editCode). The server refuses after the last edit date. */
@@ -61,5 +63,13 @@ export interface Backend {
 
 export class RateLimitError extends Error {}
 export class DuplicateError extends Error {}
+/** Same name and chapter already registered; `last4` is the end of that number. */
+export class DuplicatePersonError extends Error {
+  last4: string;
+  constructor(last4: string) {
+    super('duplicate_person');
+    this.last4 = last4;
+  }
+}
 export class EditClosedError extends Error {}
 export class NotConfiguredError extends Error {}
