@@ -12,8 +12,6 @@ const Admin = lazy(() => import('./admin/Admin'));
 const isAdmin = location.pathname.replace(/\/$/, '') === '/admin';
 requestPersistence();
 watchInstall();
-// Set before the browser judges installability, so installing from /admin gives the desk app, not the guest form.
-if (isAdmin) document.querySelector('link[rel="manifest"]')?.setAttribute('href', '/admin.webmanifest');
 
 createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

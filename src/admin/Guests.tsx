@@ -183,15 +183,28 @@ export default function Guests() {
           {CHAPTERS.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>
       </label>
-      <div className="seg">
-        {(['all', 'yes', 'no'] as Att[]).map((v) => <button key={v} className={att === v ? 'on' : ''} onClick={() => setAtt(v)}>{v === 'all' ? 'All' : v === 'yes' ? 'Attending' : 'Declined'}</button>)}
+      <div className="two-col">
+        <label className="field">
+          <span className="field-label">Reply</span>
+          <select value={att} onChange={(e) => { setAtt(e.target.value as Att); setLimit(PAGE); }}>
+            <option value="all">All</option>
+            <option value="yes">Attending</option>
+            <option value="no">Declined</option>
+          </select>
+        </label>
+        <label className="field">
+          <span className="field-label">WhatsApp</span>
+          <select value={wa} onChange={(e) => { setWa(e.target.value as Wa); setLimit(PAGE); }}>
+            <option value="all">All</option>
+            <option value="sent">Sent</option>
+            <option value="pending">Pending</option>
+            <option value="failed">Failed</option>
+          </select>
+        </label>
       </div>
-      <div className="seg">
-        {(['all', 'sent', 'pending', 'failed'] as Wa[]).map((v) => <button key={v} className={wa === v ? 'on' : ''} onClick={() => setWa(v)}>{v === 'all' ? 'WhatsApp: all' : v}</button>)}
-      </div>
-      <div className="seg">
-        <button onClick={load}>Refresh</button>
-        <button disabled={!rows.length} onClick={() => downloadCsv(rows, log)}>Download CSV ({rows.length})</button>
+      <div className="list-tools">
+        <button className="link" onClick={load}>↻ Refresh</button>
+        <button className="link" disabled={!rows.length} onClick={() => downloadCsv(rows, log)}>⤓ Download CSV ({rows.length})</button>
       </div>
       {err && <p className="error">{err}</p>}
       {!all && !err && <p className="muted">Loading…</p>}

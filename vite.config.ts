@@ -7,23 +7,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['icons/*.png', 'images/logo.png', 'images/bg.jpg', 'fonts/*.woff2', 'admin.webmanifest'],
-      manifest: {
-        name: 'Sparsh 2027',
-        short_name: 'Sparsh 2027',
-        description: 'Sparsh 2027 registration',
-        lang: 'gu',
-        start_url: '/',
-        scope: '/',
-        display: 'standalone',
-        orientation: 'portrait',
-        theme_color: '#5c0e18',
-        background_color: '#5c0e18',
-        icons: [
-          { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
-          { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' },
-        ],
-      },
+      manifest: false, // public/manifest.webmanifest and public/admin.webmanifest, linked by index.html
       workbox: {
         globPatterns: ['**/*.{js,css,html,woff2,png,jpg,webmanifest}'],
         navigateFallback: '/index.html',

@@ -7,6 +7,18 @@
     <title>Sparsh 2027</title>
     <link rel="icon" href="/icons/icon-192.png" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <script>
+      // The desk (/admin) installs as its own app. The right manifest must be there from the start:
+      // iPhone does not notice one that is swapped later, and then the icon opens the guest form.
+      (function () {
+        var desk = /^\/admin\/?$/.test(location.pathname);
+        var link = document.createElement('link');
+        link.rel = 'manifest';
+        link.href = desk ? '/admin.webmanifest' : '/manifest.webmanifest';
+        document.head.appendChild(link);
+        if (desk) document.title = 'Sparsh Desk';
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>
