@@ -76,7 +76,7 @@ function SuggestionBox() {
     setMsg(T.suggestThanks);
   }
   return (
-    <section className="card">
+    <section className="card reveal">
       <h2>{T.suggestTitle}</h2>
       <p className="muted">{T.suggestIntro}</p>
       <Field label={T.suggestName}>
@@ -109,6 +109,10 @@ export default function App() {
 
   const set = <K extends keyof FormData>(k: K, v: FormData[K]) => setForm((f) => ({ ...f, [k]: v }));
   const chapter = CHAPTERS.find((c) => c.id === form.chapterId);
+  // which way the steps slide: back slides in from the left
+  const nav = useRef({ step, back: false });
+  if (nav.current.step !== step) nav.current = { step, back: step < nav.current.step };
+  const slide = nav.current.back ? 'step-in back' : 'step-in';
   const details = form.details ?? emptyDetails();
   const kids = childCount(details.children);
   const adults = 1 + (details.companion ? 1 : 0);
@@ -263,7 +267,7 @@ export default function App() {
             {step > 1 && <p className="who">{form.fullName} · {chapter?.name}</p>}
 
             {step === 1 && (
-              <div>
+              <div key={1} className={slide}>
                 <h2>{T.attendTitle}</h2>
                 <div className="two-col">
                   <Field label={T.firstName + ' *'} error={errors.first}>
@@ -292,7 +296,7 @@ export default function App() {
                 <div className="field">
                   <span className="field-label">{T.photo} *</span>
                   <div className="photo-row">
-                    <div className="photo-preview">{form.photo ? <img src={form.photo} alt="" /> : 'Photo'}</div>
+                    <div className="photo-preview">{form.photo ? <img key={form.photo.slice(-24)} src={form.photo} alt="" /> : 'Photo'}</div>
                     <label className="btn ghost">
                       {form.photo ? T.photoChange : T.photoPick}
                       <input type="file" accept="image/*" hidden onChange={(e) => { setCropFile(e.target.files?.[0] ?? null); e.target.value = ''; }} />
@@ -319,7 +323,7 @@ export default function App() {
             )}
 
             {step === 2 && (
-              <div>
+              <div key={2} className={slide}>
                 {declined && <h2>{T.declineTitle}</h2>}
                 <Field label={T.whatsapp + ' *'} error={phoneTaken && !editing ? T.duplicate : errors.phone} hint={editing ? T.phoneLocked : T.whatsappHint}>
                   <input value={form.phone} readOnly={editing} inputMode="numeric" autoComplete="tel" maxLength={16} placeholder="9876543210" onChange={(e) => set('phone', phoneDigits(e.target.value))} />
@@ -339,14 +343,14 @@ export default function App() {
                 <div className="row">
                   <button type="button" className="btn ghost" onClick={() => setStep(1)}>{T.back}</button>
                   <button type="button" className="btn gold" disabled={(phoneTaken && !editing) || checking || busy} onClick={fromContact}>
-                    {busy ? T.submitting : checking ? '…' : declined ? T.submit : T.cont}
+                    {busy ? <><span className="spin" />{T.submitting}</> : checking ? '…' : declined ? T.submit : T.cont}
                   </button>
                 </div>
               </div>
             )}
 
             {step === 3 && (
-              <div>
+              <div key={3} className={slide}>
                 <FamilyStep details={details} onChange={setDetails} foodError={details.food ? undefined : errors.food} />
                 <Field label={T.special}>
                   <textarea value={form.special} maxLength={500} onChange={(e) => set('special', e.target.value)} />
@@ -359,7 +363,7 @@ export default function App() {
             )}
 
             {step === 4 && (
-              <div>
+              <div key={4} className={slide}>
                 <h2>{T.reviewTitle}</h2>
                 <div className="review">
                   <div className="review-head"><strong>{T.reviewYou}</strong><button type="button" className="link" onClick={() => setStep(1)}>{T.edit}</button></div>
@@ -392,7 +396,7 @@ export default function App() {
                 <div className="row">
                   <button type="button" className="btn ghost" onClick={() => setStep(3)}>{T.back}</button>
                   <button type="button" className="btn gold" disabled={busy} onClick={() => submit(complete())}>
-                    {busy ? T.submitting : T.submit}
+                    {busy ? <><span className="spin" />{T.submitting}</> : T.submit}
                   </button>
                 </div>
               </div>

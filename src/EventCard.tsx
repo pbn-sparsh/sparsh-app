@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { backend } from './backend';
 import { T } from './i18n';
+import { useCountUp } from './motion';
 
 const MAP = 'https://maps.app.goo.gl/isapNE8hXAiTwisd8';
 const EVENT_DAY = Date.UTC(2027, 0, 3);
@@ -14,6 +15,8 @@ export function daysToGo(now = Date.now()) {
 export default function EventCard() {
   const [stats, setStats] = useState<{ people: number; families: number } | null>(null);
   const days = daysToGo();
+  const dayCount = useCountUp(Math.max(0, days));
+  const people = useCountUp(stats?.people ?? 0);
   useEffect(() => {
     backend?.eventStats().then(setStats, () => {}); // no numbers is better than an error
   }, []);
@@ -26,7 +29,7 @@ export default function EventCard() {
         </div>
         {days >= 0 && (
           <p className="event-num">
-            <b>{days === 0 ? T.today : days}</b>
+            <b>{days === 0 ? T.today : dayCount}</b>
             {days > 0 && <span>{days === 1 ? 'day to go' : 'days to go'}</span>}
           </p>
         )}
@@ -38,7 +41,7 @@ export default function EventCard() {
         </div>
         {stats && stats.families > 0 && (
           <p className="event-num">
-            <b>{stats.people.toLocaleString('en-IN')}</b>
+            <b>{people.toLocaleString('en-IN')}</b>
             <span>people registered</span>
             <span>{stats.families.toLocaleString('en-IN')} {stats.families === 1 ? 'family' : 'families'}</span>
           </p>

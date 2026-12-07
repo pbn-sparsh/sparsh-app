@@ -52,7 +52,7 @@ export default function FamilyStep({ details, onChange, foodError, you = T.you }
               {[b * 2, b * 2 + 1].map((i) => (
                 <div className="tiny-stepper" key={i}>
                   <button type="button" aria-label={`Remove, age ${band} ${i % 2 ? 'daughter' : 'son'}`} disabled={!details.children[i]} onClick={() => setChild(i, details.children[i] - 1)}>−</button>
-                  <output>{details.children[i]}</output>
+                  <output key={details.children[i]} className="pop">{details.children[i]}</output>
                   <button type="button" aria-label={`Add, age ${band} ${i % 2 ? 'daughter' : 'son'}`} disabled={kids >= MAX_CHILDREN} onClick={() => setChild(i, details.children[i] + 1)}>+</button>
                 </div>
               ))}

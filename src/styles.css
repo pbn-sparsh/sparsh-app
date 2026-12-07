@@ -262,3 +262,79 @@ input[type='range'].crop-zoom { width: 100%; margin: 6px 0 14px; padding: 0; bor
   .row .btn { padding-inline: 8px; }
 }
 select:not(:disabled) { cursor: pointer; }
+
+/* ---------- Movement on the guest pages (html.guest). The desk is left plain. ---------- */
+.guest .hero, .guest .wrap { position: relative; z-index: 1; }
+.sparkles { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+.sparkles i { position: absolute; border-radius: 50%; background: var(--gold-300); box-shadow: 0 0 8px 2px rgba(242, 220, 138, 0.55); opacity: 0; animation: drift 8s ease-in-out infinite; }
+@keyframes drift { 0% { opacity: 0; transform: translateY(12px) scale(0.6); } 40% { opacity: 0.85; } 100% { opacity: 0; transform: translateY(-46px) scale(1); } }
+
+/* first look: soft gold light behind the logo, then each piece rises in turn */
+.guest .hero::before { content: ''; position: absolute; left: 50%; top: 52%; width: min(440px, 110%); aspect-ratio: 1; transform: translate(-50%, -50%); background: radial-gradient(circle, rgba(242, 220, 138, 0.32), rgba(242, 220, 138, 0) 62%); z-index: -1; animation: glowIn 1.4s ease-out both, glow 5s ease-in-out 1.4s infinite; pointer-events: none; }
+@keyframes glowIn { from { opacity: 0; transform: translate(-50%, -50%) scale(0.6); } }
+@keyframes glow { 50% { opacity: 0.6; } }
+.guest .hero img { animation: logoIn 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.guest .hero img.pbn { animation: pbnIn 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes pbnIn { from { opacity: 0; transform: translateY(10px); } }
+.guest .hero img:not(.pbn) { animation-delay: 0.15s; }
+@keyframes logoIn { from { opacity: 0; transform: translateY(14px) scale(0.94); filter: blur(6px); } to { opacity: 1; transform: none; filter: drop-shadow(0 6px 20px rgba(0, 0, 0, 0.35)); } }
+.guest .wrap > * { animation: rise 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.guest .wrap > :nth-child(1) { animation-delay: 0.35s; }
+.guest .wrap > :nth-child(2) { animation-delay: 0.47s; }
+.guest .wrap > :nth-child(3) { animation-delay: 0.59s; }
+.guest .wrap > :nth-child(4) { animation-delay: 0.71s; }
+@keyframes rise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+
+/* View Map: a light that passes over it now and then */
+.guest .map { background: linear-gradient(110deg, transparent 35%, rgba(242, 220, 138, 0.35) 50%, transparent 65%) 200% 0 / 250% 100% no-repeat; animation: sweep 4.5s ease-in-out 1.6s infinite; }
+@keyframes sweep { 0%, 55% { background-position: 200% 0; } 100% { background-position: -100% 0; } }
+.guest .btn.gold { background-image: linear-gradient(110deg, transparent 35%, rgba(255, 255, 255, 0.45) 50%, transparent 65%), linear-gradient(180deg, var(--gold-300), var(--gold-500)); background-size: 250% 100%, 100% 100%; background-repeat: no-repeat; background-position: 200% 0, 0 0; animation: sweepBtn 5s ease-in-out 2s infinite; }
+@keyframes sweepBtn { 0%, 70% { background-position: 200% 0, 0 0; } 100% { background-position: -100% 0, 0 0; } }
+.guest .btn:hover:not(:disabled) { box-shadow: 0 12px 26px rgba(154, 123, 26, 0.4); }
+
+/* form steps slide in; Back comes from the left */
+.guest .step-in { animation: stepIn 0.42s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.guest .step-in.back { animation-name: stepBack; }
+@keyframes stepIn { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
+@keyframes stepBack { from { opacity: 0; transform: translateX(-28px); } to { opacity: 1; transform: none; } }
+
+/* progress fills like poured gold */
+.guest .progress span { position: relative; overflow: hidden; }
+.guest .progress span.on { background: rgba(122, 26, 44, 0.12); }
+.guest .progress span::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, var(--gold-500), var(--gold-300), var(--gold-400)); transform: scaleX(0); transform-origin: left; transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.guest .progress span.on::after { transform: scaleX(1); }
+
+/* fields */
+.guest input:focus, .guest select:focus, .guest textarea:focus { box-shadow: 0 0 0 4px rgba(212, 175, 55, 0.22), 0 6px 18px rgba(154, 123, 26, 0.12); }
+.guest .field:focus-within .field-label { color: var(--maroon-700); }
+.guest .field-label { transition: color 0.2s; }
+.guest .error { animation: shake 0.38s ease both; }
+@keyframes shake { 20% { transform: translateX(-5px); } 40% { transform: translateX(4px); } 60% { transform: translateX(-3px); } 80% { transform: translateX(2px); } }
+.guest .photo-preview img { animation: photoIn 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes photoIn { from { clip-path: circle(0% at 50% 50%); transform: scale(1.15); } to { clip-path: circle(75% at 50% 50%); transform: none; } }
+.guest .pop { animation: pop 0.28s ease both; }
+@keyframes pop { 40% { transform: scale(1.35); color: var(--gold-700); } }
+.guest .area-list { transform-origin: top; animation: drop 0.2s ease-out both; }
+@keyframes drop { from { opacity: 0; transform: translateY(-6px) scaleY(0.96); } }
+.spin { display: inline-block; width: 1em; height: 1em; margin-right: 8px; vertical-align: -0.15em; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin 0.7s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* the pass: rises with a turn, then a shine runs across it once */
+.pass-wrap { position: relative; max-width: 360px; margin: 12px auto; border-radius: 14px; perspective: 900px; }
+.pass-wrap .pass { margin: 0 auto; }
+.guest .pass-wrap .pass { animation: passIn 0.95s cubic-bezier(0.2, 0.8, 0.2, 1) both; transform-origin: 50% 100%; }
+@keyframes passIn { from { opacity: 0; transform: translateY(40px) rotateX(28deg) scale(0.92); } to { opacity: 1; transform: none; } }
+.guest .pass-wrap::after { content: ''; position: absolute; inset: 0; border-radius: 14px; pointer-events: none; background: linear-gradient(115deg, transparent 38%, rgba(255, 246, 214, 0.55) 50%, transparent 62%) no-repeat; background-size: 260% 100%; background-position: 160% 0; animation: shine 1.3s ease-in-out 1s both; }
+@keyframes shine { to { background-position: -60% 0; } }
+.guest .words span { display: inline-block; animation: rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both; white-space: pre; }
+.confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 50; }
+
+/* cards further down rise as they come into view (browsers that can) */
+@supports (animation-timeline: view()) {
+  .guest .wrap > .reveal { animation: rise linear both; animation-timeline: view(); animation-range: entry 0% entry 70%; animation-delay: 0s; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .guest *, .guest *::before, .guest *::after { animation: none !important; transition: none !important; }
+  .sparkles { display: none; }
+}
