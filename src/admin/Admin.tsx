@@ -4,6 +4,7 @@ import type { Session } from '../model';
 import Dashboard from './Dashboard';
 import Entries from './Entries';
 import Guests from './Guests';
+import InstallButton from './InstallButton';
 import Scan from './Scan';
 import Volunteers from './Volunteers';
 import Walkin from './Walkin';
@@ -33,6 +34,7 @@ function Login({ onDone }: { onDone: (s: Session) => void }) {
         <label className="field"><span className="field-label">Password</span><input type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="current-password" /></label>
         {err && <p className="error">{err}</p>}
         <button className="btn gold block" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
+        <InstallButton />
         {backend?.mode === 'local' && <p className="hint">Dev mode: any email, password sparsh2027.</p>}
       </form>
     </main>
@@ -42,7 +44,7 @@ function Login({ onDone }: { onDone: (s: Session) => void }) {
 type Tab = 'scan' | 'entries' | 'walkin' | 'dash' | 'guests' | 'staff';
 
 function Desk({ session, onOut }: { session: Session; onOut: () => void }) {
-  const gate = useGate();
+  const gate = useGate(session.name);
   const [tab, setTab] = useState<Tab>('scan');
   const s = gate.state;
   const ready = !!s && s.guests.length > 0;
@@ -55,7 +57,7 @@ function Desk({ session, onOut }: { session: Session; onOut: () => void }) {
       <header className="bar">
         <div className="bar-left">
           <strong>Sparsh 2027</strong>
-          <span className="muted">{s?.deviceName || s?.deviceId}</span>
+          <span className="muted">{s?.deviceName || s?.deviceId} · {session.name}</span>
         </div>
         <div className="bar-right">
           <span className={'pill ' + badgeClass} role="status">{gate.syncing ? 'Syncing…' : badge}</span>
@@ -81,10 +83,11 @@ function Desk({ session, onOut }: { session: Session; onOut: () => void }) {
               <button className="btn ghost small" onClick={gate.refreshList}>{ready ? 'Refresh' : 'Download'}</button>
             </div>
             <label className="field inline">
-              <span className="small muted">Device name</span>
-              <input defaultValue={s.deviceName} placeholder="e.g. Gate 2 – Rahul" onBlur={(e) => gate.rename(e.target.value.trim())} />
+              <span className="small muted">Gate name</span>
+              <input defaultValue={s.deviceName} placeholder="e.g. Gate 2" onBlur={(e) => gate.rename(e.target.value.trim())} />
             </label>
             {gate.error && <p className="error">{gate.error}</p>}
+            <InstallButton />
           </section>
         )}
         {tab === 'scan' && s && <Scan gate={gate} />}
@@ -101,8 +104,6 @@ function Desk({ session, onOut }: { session: Session; onOut: () => void }) {
 export default function Admin() {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   useEffect(() => {
-    // gate phones install this page as its own app (opens /admin, not the guest form)
-    document.querySelector('link[rel="manifest"]')?.setAttribute('href', '/admin.webmanifest');
     document.title = 'Sparsh Desk';
     backend?.getSession().then(setSession, () => setSession(null));
   }, []);

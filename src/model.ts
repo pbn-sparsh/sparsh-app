@@ -18,7 +18,12 @@ export interface Entry {
   scannedAt: string; // device clock
   receivedAt?: string; // server clock (set by the server)
   override: boolean; // admitted more than registered
+  gateName?: string; // the phone's gate name at the time of the scan
+  byName?: string; // who was signed in
 }
+
+/** "Gate 2 · Rahul" for one entry. */
+export const whoWhere = (e: Entry) => [e.gateName || e.deviceId.slice(-4), e.byName].filter(Boolean).join(' · ');
 
 export interface DeviceStatus {
   id: string;
@@ -26,10 +31,12 @@ export interface DeviceStatus {
   lastSeen: string;
   seq: number; // how many scans the device says it made
   pending: number; // how many it says are not yet uploaded
+  userName?: string; // who is signed in on it
 }
 
 export interface Session {
   email: string;
+  name: string;
   role: 'super' | 'gate';
 }
 

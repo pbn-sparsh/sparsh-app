@@ -55,17 +55,15 @@ export function allGuests(s: GateState): GateGuest[] {
   return [...s.guests, ...mine];
 }
 
+/** This guest's entries from all gates (uploaded and not yet), oldest first. */
+export function entriesFor(s: GateState, regId: string): Entry[] {
+  const byId = new Map([...s.serverEntries, ...s.outbox].filter((e) => e.regId === regId).map((e) => [e.id, e]));
+  return [...byId.values()].sort((a, b) => (a.scannedAt < b.scannedAt ? -1 : 1));
+}
+
 export function admittedFor(s: GateState, regId: string): { adults: number; kids: number } {
-  const seen = new Set<string>();
-  let adults = 0;
-  let kids = 0;
-  for (const e of [...s.serverEntries, ...s.outbox]) {
-    if (e.regId !== regId || seen.has(e.id)) continue;
-    seen.add(e.id);
-    adults += e.adultsIn;
-    kids += e.kidsIn;
-  }
-  return { adults, kids };
+  const list = entriesFor(s, regId);
+  return { adults: list.reduce((n, e) => n + e.adultsIn, 0), kids: list.reduce((n, e) => n + e.kidsIn, 0) };
 }
 
 export function findByCode(s: GateState, raw: string): GateGuest | undefined {
@@ -92,7 +90,7 @@ export function save(patch: Partial<GateState>) {
   return Promise.all(Object.entries(patch).map(([k, v]) => kvSet('gate.' + k, v))).then(() => {});
 }
 
-export function admit(commit: Commit, guest: GateGuest, adultsIn: number, kidsIn: number): Promise<void> {
+export function admit(commit: Commit, guest: GateGuest, adultsIn: number, kidsIn: number, byName: string): Promise<void> {
   return commit((s) => {
     const done = admittedFor(s, guest.id);
     const override = done.adults + adultsIn > guest.adults || done.kids + kidsIn > guest.kids;
@@ -107,6 +105,8 @@ export function admit(commit: Commit, guest: GateGuest, adultsIn: number, kidsIn
       deviceSeq: seq,
       scannedAt: new Date().toISOString(),
       override,
+      gateName: s.deviceName || s.deviceId,
+      byName,
     };
     return { outbox: [...s.outbox, entry], seq };
   });
@@ -177,12 +177,12 @@ export async function updateList(commit: Commit, get: Get): Promise<void> {
 }
 
 /** Upload what this phone holds. Safe to call any time; failures leave everything in place. */
-export async function syncNow(commit: Commit, get: Get): Promise<boolean> {
+export async function syncNow(commit: Commit, get: Get, userName: string): Promise<boolean> {
   const b = need();
   try {
     // 1. tiny heartbeat first: it can get through even when big uploads cannot
     const first = get();
-    const status: DeviceStatus = { id: first.deviceId, name: first.deviceName || first.deviceId, lastSeen: '', seq: first.seq, pending: pendingCount(first) };
+    const status: DeviceStatus = { id: first.deviceId, name: first.deviceName || first.deviceId, lastSeen: '', seq: first.seq, pending: pendingCount(first), userName };
     await b.heartbeat(status);
     // 2. walk-ins before their entries (entries reference them)
     const walkins = get().walkins;

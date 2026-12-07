@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { CHAPTERS } from '../chapters';
 import { allGuests } from '../gate';
-import type { Entry, GateGuest } from '../model';
+import { whoWhere, type Entry, type GateGuest } from '../model';
 
 interface Info {
   adults: number;
@@ -9,7 +9,6 @@ interface Info {
   last: Entry;
   override: boolean;
   pending: boolean;
-  devices: Set<string>;
 }
 interface Row {
   g: GateGuest;
@@ -19,6 +18,7 @@ import type { Gate } from './useGate';
 
 type View = 'inside' | 'notyet';
 const PAGE = 50;
+
 
 const time = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
@@ -37,13 +37,12 @@ export default function Entries({ gate }: { gate: Gate }) {
       if (seen.has(e.id)) continue;
       seen.add(e.id);
       const x = byReg.get(e.regId);
-      if (!x) byReg.set(e.regId, { adults: e.adultsIn, kids: e.kidsIn, last: e, override: e.override, pending: pendingIds.has(e.id), devices: new Set([e.deviceId]) });
+      if (!x) byReg.set(e.regId, { adults: e.adultsIn, kids: e.kidsIn, last: e, override: e.override, pending: pendingIds.has(e.id) });
       else {
         x.adults += e.adultsIn;
         x.kids += e.kidsIn;
         x.override ||= e.override;
         x.pending ||= pendingIds.has(e.id);
-        x.devices.add(e.deviceId);
         if (e.scannedAt > x.last.scannedAt) x.last = e;
       }
     }
@@ -84,7 +83,7 @@ export default function Entries({ gate }: { gate: Gate }) {
                 <b>{r.g.fullName}</b>
                 <small>{chapterName(r.g.chapterId)} · {r.g.company}</small>
                 {r.info ? (
-                  <small>{time(r.info.last.scannedAt)} · {r.info.adults}/{r.g.adults} adults, {r.info.kids}/{r.g.kids} kids · {[...r.info.devices].map((d) => (d === s.deviceId ? 'this phone' : d.slice(-4))).join(', ')}</small>
+                  <small>{time(r.info.last.scannedAt)} · {r.info.adults}/{r.g.adults} adults, {r.info.kids}/{r.g.kids} kids · {whoWhere(r.info.last)}</small>
                 ) : (
                   <small>{r.g.phone} · {r.g.adults} adults, {r.g.kids} kids</small>
                 )}

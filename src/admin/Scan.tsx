@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import jsQR from 'jsqr';
 import { CHAPTERS } from '../chapters';
-import { admittedFor, findByCode, search } from '../gate';
-import type { GateGuest } from '../model';
+import { admittedFor, entriesFor, findByCode, search } from '../gate';
+import { whoWhere, type GateGuest } from '../model';
 import type { Gate } from './useGate';
 
 function Camera({ onCode }: { onCode: (c: string) => void }) {
@@ -70,6 +70,7 @@ function Stepper({ label, value, max, onChange }: { label: string; value: number
 function Result({ gate, guest, onClose }: { gate: Gate; guest: GateGuest; onClose: () => void }) {
   const s = gate.state!;
   const done = admittedFor(s, guest.id);
+  const before = entriesFor(s, guest.id);
   const leftA = Math.max(0, guest.adults - done.adults);
   const leftK = Math.max(0, guest.kids - done.kids);
   const [a, setA] = useState(leftA);
@@ -100,6 +101,9 @@ function Result({ gate, guest, onClose }: { gate: Gate; guest: GateGuest; onClos
       <p className="counts">
         Registered <b>{guest.adults}</b> adults + <b>{guest.kids}</b> kids · Inside <b>{done.adults}</b> + <b>{done.kids}</b>
       </p>
+      {before.map((e) => (
+        <p key={e.id} className="muted small">{new Date(e.scannedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · {e.adultsIn} + {e.kidsIn} · {whoWhere(e)}</p>
+      ))}
       {ok ? (
         <>
           <p className="alert ok">{ok}</p>

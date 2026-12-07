@@ -36,7 +36,7 @@ export const localBackend: Backend = {
   },
   async signIn(email, password) {
     if (password !== 'sparsh2027') throw new Error('Wrong password (dev mode password: sparsh2027)');
-    const s: Session = { email, role: 'super' };
+    const s: Session = { email, role: 'super', name: email.split('@')[0] };
     await kvSet('srv.session', s);
     return s;
   },

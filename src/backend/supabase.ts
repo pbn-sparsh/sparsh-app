@@ -43,6 +43,8 @@ const toEntry = (r: any): Entry => ({
   scannedAt: r.scanned_at,
   receivedAt: r.received_at,
   override: r.override,
+  gateName: r.gate_name ?? '',
+  byName: r.by_name ?? '',
 });
 
 async function fetchAll(table: string, cols: string): Promise<any[]> {
@@ -57,13 +59,41 @@ async function fetchAll(table: string, cols: string): Promise<any[]> {
   return out;
 }
 
-async function role(): Promise<Session | null> {
-  const { data } = await sb().auth.getSession();
+// The signed-in person is remembered on the phone, so a gate phone that is restarted with no
+// internet opens the desk instead of a login screen it cannot use. Removed on sign out.
+const REMEMBER = 'sparsh2027.session';
+const remembered = (): Session | null => {
+  try {
+    return JSON.parse(localStorage.getItem(REMEMBER) ?? 'null');
+  } catch {
+    return null;
+  }
+};
+
+async function check(): Promise<Session | null> {
+  const { data, error } = await sb().auth.getSession();
   const user = data.session?.user;
-  if (!user) return null;
-  const { data: staff } = await sb().from('staff').select('role').eq('user_id', user.id).maybeSingle();
+  if (!user) {
+    if (error) throw error; // could not reach the server to renew the login
+    return null;
+  }
+  const { data: staff, error: e2 } = await sb().from('staff').select('role,name').eq('user_id', user.id).maybeSingle();
+  if (e2) throw e2;
   if (!staff) return null;
-  return { email: user.email ?? '', role: staff.role };
+  const email = user.email ?? '';
+  return { email, role: staff.role, name: staff.name || email.split('@')[0] };
+}
+
+async function role(): Promise<Session | null> {
+  const saved = remembered();
+  const live = check().then((s) => {
+    if (s) localStorage.setItem(REMEMBER, JSON.stringify(s));
+    else localStorage.removeItem(REMEMBER);
+    return s;
+  });
+  if (!saved) return live;
+  // offline, or a network too slow to answer in 4 s: carry on with the remembered login
+  return Promise.race([live.catch(() => saved), new Promise<Session>((r) => setTimeout(r, navigator.onLine ? 4000 : 0, saved))]);
 }
 
 // The manage-staff Edge Function answers with { error } and a non-2xx status; surface that text.
@@ -108,6 +138,7 @@ export const supabaseBackend: Backend = {
   },
   getSession: role,
   async signIn(email, password) {
+    localStorage.removeItem(REMEMBER);
     const { error } = await sb().auth.signInWithPassword({ email, password });
     if (error) throw error;
     const s = await role();
@@ -118,6 +149,7 @@ export const supabaseBackend: Backend = {
     return s;
   },
   async signOut() {
+    localStorage.removeItem(REMEMBER);
     await sb().auth.signOut();
   },
   async fetchGuestList() {
@@ -150,6 +182,8 @@ export const supabaseBackend: Backend = {
       device_seq: e.deviceSeq,
       scanned_at: e.scannedAt,
       override: e.override,
+      gate_name: e.gateName ?? null,
+      by_name: e.byName ?? null,
     }));
     const { error } = await sb().from('entries').upsert(rows, { onConflict: 'id', ignoreDuplicates: true });
     if (error) throw error;
@@ -180,13 +214,13 @@ export const supabaseBackend: Backend = {
   async heartbeat(d) {
     const { error } = await sb()
       .from('devices')
-      .upsert({ id: d.id, name: d.name, seq: d.seq, pending: d.pending, last_seen: new Date().toISOString() });
+      .upsert({ id: d.id, name: d.name, seq: d.seq, pending: d.pending, user_name: d.userName ?? null, last_seen: new Date().toISOString() });
     if (error) throw error;
   },
   async fetchDevices() {
     const { data, error } = await sb().from('devices').select('*');
     if (error) throw error;
-    return (data ?? []).map((r: any) => ({ id: r.id, name: r.name, lastSeen: r.last_seen, seq: r.seq, pending: r.pending }));
+    return (data ?? []).map((r: any) => ({ id: r.id, name: r.name, lastSeen: r.last_seen, seq: r.seq, pending: r.pending, userName: r.user_name ?? '' }));
   },
   async sendPendingWhatsApp() {
     const { data, error } = await sb().functions.invoke('send-whatsapp', { body: { sweep: true } });

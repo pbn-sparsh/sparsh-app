@@ -177,3 +177,5 @@ dd { margin: 0; overflow-wrap: anywhere; font-weight: 500; }
 input[type='range'].crop-zoom { width: 100%; margin: 6px 0 14px; padding: 0; border: 0; box-shadow: none; accent-color: var(--maroon-800); }
 
 .pass { display: block; width: 100%; max-width: 360px; height: auto; margin: 12px auto; border-radius: 14px; box-shadow: 0 18px 40px rgba(42, 5, 16, 0.4); }
+
+.install { margin-top: 12px; }

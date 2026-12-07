@@ -151,6 +151,13 @@ export default function Dashboard({ online }: { online: boolean }) {
     return { ...d, ageMin, bad: stuck > 0 || ageMin > 10, status: stuck > 0 ? `${stuck} pending` : ageMin > 10 ? 'Silent' : 'OK' };
   });
   const incomplete = health.filter((h) => h.bad);
+  // set-up mistakes among the phones that are active now
+  const active = health.filter((h) => h.ageMin <= 10);
+  const repeated = (values: string[]) => [...new Set(values.filter((v, i) => v && values.indexOf(v) !== i))];
+  const warnings = [
+    ...repeated(active.map((h) => h.name.trim())).map((n) => `Two or more phones are named "${n}". Give each phone its own gate name.`),
+    ...repeated(active.map((h) => h.userName ?? '')).map((n) => `${n} is signed in on more than one phone. Use one login per volunteer.`),
+  ];
 
   return (
     <>
@@ -207,11 +214,12 @@ export default function Dashboard({ online }: { online: boolean }) {
       )}
       <section className="card">
         <h2>Sync health</h2>
+        {warnings.map((w) => <p key={w} className="alert warn">{w}</p>)}
         {health.length === 0 ? <p className="muted">No device has reported yet.</p> : (
           <ul className="list static">
             {health.map((h) => (
               <li key={h.id}>
-                <span><b>{h.name}</b><small>{h.seq} scans · last heard {h.ageMin} min ago</small></span>
+                <span><b>{h.name}</b><small>{h.userName ? h.userName + ' · ' : ''}{h.seq} scans · last heard {h.ageMin} min ago</small></span>
                 <span className={'pill ' + (h.bad ? 'bad' : 'ok')}>{h.status}</span>
               </li>
             ))}

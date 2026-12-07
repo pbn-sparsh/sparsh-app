@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { backend } from '../backend';
 import { CHAPTERS } from '../chapters';
-import type { GateGuest } from '../model';
+import { whoWhere, type Entry, type GateGuest } from '../model';
 import { qrDataUrl } from '../pass';
 
 const PAGE = 50;
@@ -17,11 +17,16 @@ function csvCell(v: string | number) {
   const s = String(v);
   return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
 }
-function downloadCsv(rows: GateGuest[]) {
-  const head = ['Code', 'Name', 'Phone', 'Chapter', 'City', 'Company', 'Attending', 'Adults', 'Kids', 'Jain', 'Regular', 'Special', 'Source', 'Registered at', 'WhatsApp', 'WhatsApp error'];
+type Log = Map<string, Entry[]>;
+const logLine = (e: Entry) => `${when(e.scannedAt)} · ${e.adultsIn}+${e.kidsIn} · ${whoWhere(e)}${e.override ? ' · extra' : ''}`;
+
+function downloadCsv(rows: GateGuest[], log: Log) {
+  const head = ['Code', 'Name', 'Phone', 'Chapter', 'City', 'Company', 'Attending', 'Adults', 'Kids', 'Jain', 'Regular', 'Special', 'Source', 'Registered at', 'WhatsApp', 'WhatsApp error', 'Adults in', 'Kids in', 'Entry log'];
   const lines = rows.map((g) => [
     g.code, g.fullName, g.phone, chapterName(g.chapterId), cityOf(g.chapterId), g.company, g.attending ? 'Yes' : 'No', g.adults, g.kids, g.jain,
     g.adults + g.kids - g.jain, g.special, g.source, g.createdAt, g.waStatus ?? 'pending', g.waError ?? '',
+    (log.get(g.id) ?? []).reduce((n, e) => n + e.adultsIn, 0), (log.get(g.id) ?? []).reduce((n, e) => n + e.kidsIn, 0),
+    (log.get(g.id) ?? []).map(logLine).join('; '),
   ].map(csvCell).join(','));
   // BOM so Excel reads Gujarati names correctly
   const blob = new Blob(['﻿' + [head.join(','), ...lines].join('\r\n')], { type: 'text/csv;charset=utf-8' });
@@ -32,7 +37,7 @@ function downloadCsv(rows: GateGuest[]) {
   URL.revokeObjectURL(a.href);
 }
 
-function Detail({ g, onClose }: { g: GateGuest; onClose: () => void }) {
+function Detail({ g, entries, onClose }: { g: GateGuest; entries: Entry[]; onClose: () => void }) {
   const [more, setMore] = useState<{ photo: string; email: string } | null>(null);
   const [qr, setQr] = useState('');
   useEffect(() => {
@@ -59,6 +64,7 @@ function Detail({ g, onClose }: { g: GateGuest; onClose: () => void }) {
           <tr><td>Special</td><td>{g.special || '—'}</td></tr>
           <tr><td>Source</td><td>{g.source === 'walkin' ? 'Walk-in' : 'Online'} · {when(g.createdAt)}</td></tr>
           <tr><td>WhatsApp</td><td>{g.waStatus ?? 'pending'}{g.waError ? ' — ' + g.waError : ''}</td></tr>
+          <tr><td>Entry</td><td>{entries.length ? entries.map((e) => <div key={e.id}>{logLine(e)}</div>) : 'Not arrived'}</td></tr>
           <tr><td>Code</td><td>{g.code}</td></tr>
         </tbody>
       </table>
@@ -77,9 +83,15 @@ export default function Guests() {
   const [wa, setWa] = useState<Wa>('all');
   const [limit, setLimit] = useState(PAGE);
   const [open, setOpen] = useState<GateGuest | null>(null);
+  const [log, setLog] = useState<Log>(new Map());
 
   const load = () => {
     setErr('');
+    backend!.fetchEntries().then((list) => {
+      const m: Log = new Map();
+      [...list].sort((a, b) => (a.scannedAt < b.scannedAt ? -1 : 1)).forEach((e) => m.set(e.regId, [...(m.get(e.regId) ?? []), e]));
+      setLog(m);
+    }, () => setErr('Could not load the entry records.'));
     backend!.fetchAllRegistrations().then((r) => setAll(r.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))), () => setErr('Could not load the list (needs internet).'));
   };
   useEffect(load, []);
@@ -95,7 +107,7 @@ export default function Guests() {
     );
   }, [all, q, chapter, att, wa]);
 
-  if (open) return <Detail g={open} onClose={() => setOpen(null)} />;
+  if (open) return <Detail g={open} entries={log.get(open.id) ?? []} onClose={() => setOpen(null)} />;
   const people = rows.filter((g) => g.attending).reduce((n, g) => n + g.adults + g.kids, 0);
 
   return (
@@ -117,7 +129,7 @@ export default function Guests() {
       </div>
       <div className="seg">
         <button onClick={load}>Refresh</button>
-        <button disabled={!rows.length} onClick={() => downloadCsv(rows)}>Download CSV ({rows.length})</button>
+        <button disabled={!rows.length} onClick={() => downloadCsv(rows, log)}>Download CSV ({rows.length})</button>
       </div>
       {err && <p className="error">{err}</p>}
       {!all && !err && <p className="muted">Loading…</p>}

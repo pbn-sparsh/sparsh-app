@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import * as gate from '../gate';
 import type { GateState } from '../gate';
 
-export function useGate() {
+export function useGate(userName: string) {
   const [state, setState] = useState<GateState | null>(null);
   const [online, setOnline] = useState(navigator.onLine);
   const [syncing, setSyncing] = useState(false);
@@ -34,11 +34,11 @@ export function useGate() {
     if (busy.current || !ref.current) return;
     busy.current = true;
     setSyncing(true);
-    const ok = await gate.syncNow(commit, get);
+    const ok = await gate.syncNow(commit, get, userName);
     setLastFailAt(ok ? null : Date.now());
     busy.current = false;
     setSyncing(false);
-  }, [commit, get]);
+  }, [commit, get, userName]);
 
   // one list download at a time; callers that arrive meanwhile wait for the same one
   const listJob = useRef<Promise<boolean> | null>(null);
@@ -92,21 +92,21 @@ export function useGate() {
   const admit = useCallback(
     async (g: Parameters<typeof gate.admit>[1], a: number, k: number) => {
       if (!ref.current) return;
-      await gate.admit(commit, g, a, k);
+      await gate.admit(commit, g, a, k, userName);
       if (navigator.onLine) sync();
     },
-    [commit, sync]
+    [commit, sync, userName]
   );
 
   const addWalkin = useCallback(
     async (w: gate.WalkinInput) => {
       if (!ref.current) throw new Error('not ready');
       const guest = await gate.addWalkin(commit, get, w);
-      await gate.admit(commit, guest, w.adults, w.kids);
+      await gate.admit(commit, guest, w.adults, w.kids, userName);
       if (navigator.onLine) sync();
       return guest;
     },
-    [commit, get, sync]
+    [commit, get, sync, userName]
   );
 
   const rename = useCallback(
