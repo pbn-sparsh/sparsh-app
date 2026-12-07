@@ -20,7 +20,10 @@ export default function EventCard() {
   return (
     <section className="event" aria-label="Event details">
       <div className="event-row">
-        <strong className="event-date">{T.eventDate}</strong>
+        <div>
+          <strong className="event-date">{T.eventDate}</strong>
+          <strong className="event-time">{T.eventTime}</strong>
+        </div>
         {days >= 0 && (
           <p className="event-num">
             <b>{days === 0 ? T.today : days}</b>

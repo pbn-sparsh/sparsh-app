@@ -56,7 +56,7 @@ export default function Walkin({ gate }: { gate: Gate }) {
       <div className="steppers">
         <div className="mini-stepper"><span>Adults</span><button onClick={() => set({ adults: Math.max(1, f.adults - 1) })}>−</button><output>{f.adults}</output><button onClick={() => set({ adults: f.adults + 1 })}>+</button></div>
         <div className="mini-stepper"><span>Kids</span><button onClick={() => set({ kids: Math.max(0, f.kids - 1) })}>−</button><output>{f.kids}</output><button onClick={() => set({ kids: f.kids + 1 })}>+</button></div>
-        <div className="mini-stepper"><span>Jain</span><button onClick={() => set({ jain: Math.max(0, f.jain - 1) })}>−</button><output>{Math.min(f.jain, total)}</output><button onClick={() => set({ jain: Math.min(total, f.jain + 1) })}>+</button></div>
+        <div className="mini-stepper"><span>No onion-garlic</span><button onClick={() => set({ jain: Math.max(0, f.jain - 1) })}>−</button><output>{Math.min(f.jain, total)}</output><button onClick={() => set({ jain: Math.min(total, f.jain + 1) })}>+</button></div>
       </div>
       {err && <p className="error">{err}</p>}
       <button className="btn gold block" onClick={save}>Register and admit {total}</button>

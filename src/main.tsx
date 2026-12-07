@@ -1,8 +1,7 @@
 import React, { lazy, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@fontsource-variable/plus-jakarta-sans';
-import '@fontsource/noto-sans-gujarati/400.css';
-import '@fontsource/noto-sans-gujarati/700.css';
+import '@fontsource-variable/anek-gujarati';
 import './styles.css';
 import App from './App';
 import PassPage from './PassPage';

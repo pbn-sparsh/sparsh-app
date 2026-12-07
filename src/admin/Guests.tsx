@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { backend } from '../backend';
 import { DuplicateError } from '../backend/types';
 import { CHAPTERS } from '../chapters';
+import { AGE_BANDS, childList, companionLabel } from '../family';
 import { whoWhere, type Entry, type GateGuest } from '../model';
 import { qrDataUrl } from '../pass';
 import GuestEdit from './GuestEdit';
@@ -21,15 +22,18 @@ function csvCell(v: string | number) {
   return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
 }
 type Log = Map<string, Entry[]>;
+type Contacts = Record<string, { email: string; address: string }>;
 const logLine = (e: Entry) => `${when(e.scannedAt)} · ${e.adultsIn}+${e.kidsIn} · ${whoWhere(e)}${e.override ? ' · extra' : ''}`;
 
-function downloadCsv(rows: GateGuest[], log: Log) {
-  const head = ['Code', 'Name', 'Phone', 'Chapter', 'City', 'Company', 'Attending', 'Adults', 'Kids', 'Jain', 'Regular', 'Special', 'Source', 'Registered at', 'WhatsApp', 'WhatsApp error', 'Adults in', 'Kids in', 'Entry log'];
+function downloadCsv(rows: GateGuest[], log: Log, contacts: Contacts) {
+  const head = ['Code', 'Name', 'Phone', 'Chapter', 'City', 'Company', 'Attending', 'Adults', 'Kids', 'No onion-garlic', 'Regular', 'Special', 'Source', 'Registered at', 'WhatsApp', 'WhatsApp error', 'Adults in', 'Kids in', 'Entry log', 'Email', 'Home address', 'Coming with', ...AGE_BANDS.flatMap((a) => [`Son ${a}`, `Daughter ${a}`])];
   const lines = rows.map((g) => [
     g.code, g.fullName, g.phone, chapterName(g.chapterId), cityOf(g.chapterId), g.company, g.attending ? 'Yes' : 'No', g.adults, g.kids, g.jain,
     g.adults + g.kids - g.jain, g.special, g.source, g.createdAt, g.waStatus ?? 'pending', g.waError ?? '',
     (log.get(g.id) ?? []).reduce((n, e) => n + e.adultsIn, 0), (log.get(g.id) ?? []).reduce((n, e) => n + e.kidsIn, 0),
     (log.get(g.id) ?? []).map(logLine).join('; '),
+    contacts[g.id]?.email ?? '', contacts[g.id]?.address ?? '', companionLabel(g.details?.companion ?? ''),
+    ...(g.details?.children ?? Array(8).fill('')),
   ].map(csvCell).join(','));
   // BOM so Excel reads Gujarati names correctly
   const blob = new Blob(['﻿' + [head.join(','), ...lines].join('\r\n')], { type: 'text/csv;charset=utf-8' });
@@ -73,10 +77,10 @@ function Detail({ g, entries, onClose, onChanged }: { g: GateGuest; entries: Ent
     }
   }
 
-  const [more, setMore] = useState<{ photo: string; email: string } | null>(null);
+  const [more, setMore] = useState<{ photo: string; email: string; address: string; failed?: boolean } | null>(null);
   const [qr, setQr] = useState('');
   useEffect(() => {
-    backend!.fetchGuestDetail(g.id).then(setMore, () => setMore({ photo: '', email: '' }));
+    backend!.fetchGuestDetail(g.id).then(setMore, () => setMore({ photo: '', email: '', address: '', failed: true }));
     qrDataUrl(g.code, 240).then(setQr);
   }, [g.id, g.code]);
   const photo = more?.photo || g.thumb;
@@ -84,6 +88,7 @@ function Detail({ g, entries, onClose, onChanged }: { g: GateGuest; entries: Ent
     return (
       <GuestEdit
         g={g}
+        contact={more && !more.failed ? more : null}
         onCancel={() => setEditing(false)}
         onSave={async (patch) => {
           try {
@@ -92,8 +97,12 @@ function Detail({ g, entries, onClose, onChanged }: { g: GateGuest; entries: Ent
             return x instanceof DuplicateError ? 'Another registration already uses this number.' : 'Could not save. Check the internet and try again.';
           }
           setEditing(false);
-          setMsg('Saved. If the counts changed, resend WhatsApp so the pass shows them.');
-          onChanged({ ...g, ...patch });
+          setMore((m) => m && { ...m, email: patch.email ?? m.email, address: patch.address ?? m.address });
+          setMsg('Saved. The QR stays the same, so there is no need to resend WhatsApp.');
+          const { email: _e, address: _a, ...rest } = patch; // not part of the cached list
+          void _e;
+          void _a;
+          onChanged({ ...g, ...rest, details: patch.details ?? g.details });
           return '';
         }}
       />
@@ -111,9 +120,12 @@ function Detail({ g, entries, onClose, onChanged }: { g: GateGuest; entries: Ent
         <tbody>
           <tr><td>Phone</td><td>{g.phone}</td></tr>
           <tr><td>Email</td><td>{more ? more.email || '—' : '…'}</td></tr>
+          <tr><td>Address</td><td>{more ? more.address || '—' : '…'}</td></tr>
           <tr><td>City</td><td>{cityOf(g.chapterId)}</td></tr>
           <tr><td>Attending</td><td>{g.attending ? `Yes · ${g.adults} adults, ${g.kids} kids` : 'No (declined)'}</td></tr>
-          {g.attending && <tr><td>Food</td><td>{g.jain} Jain · {g.adults + g.kids - g.jain} Regular</td></tr>}
+          {g.attending && <tr><td>Food</td><td>{g.jain} No onion-garlic · {g.adults + g.kids - g.jain} Regular</td></tr>}
+          {g.details && g.attending && <tr><td>Coming with</td><td>{companionLabel(g.details.companion) || '—'}</td></tr>}
+          {g.details && g.attending && <tr><td>Children</td><td>{childList(g.details.children).map((c) => <div key={c}>{c}</div>)}{childList(g.details.children).length ? '' : '—'}</td></tr>}
           <tr><td>Special</td><td>{g.special || '—'}</td></tr>
           <tr><td>Source</td><td>{g.source === 'walkin' ? 'Walk-in' : 'Online'} · {when(g.createdAt)}</td></tr>
           <tr><td>WhatsApp</td><td>{g.waStatus ?? 'pending'}{g.waError ? ' — ' + g.waError : ''}</td></tr>
@@ -135,7 +147,7 @@ function Detail({ g, entries, onClose, onChanged }: { g: GateGuest; entries: Ent
         Download photo
       </button>
       <div className="seg">
-        <button disabled={busy} onClick={() => setEditing(true)}>Edit</button>
+        <button disabled={busy || !more} onClick={() => setEditing(true)}>Edit</button>
         {backend!.mode === 'supabase' && <button disabled={busy} onClick={resend}>{busy ? 'Please wait…' : 'Resend WhatsApp'}</button>}
         <button disabled={busy} onClick={remove}>Delete</button>
       </div>
@@ -157,6 +169,7 @@ export default function Guests() {
   const [picked, setPicked] = useState<Set<string> | null>(null); // null = not selecting
   const [photoMsg, setPhotoMsg] = useState('');
   const [photoBusy, setPhotoBusy] = useState(false);
+  const [csv, setCsv] = useState<'' | 'busy' | 'done'>('');
 
   const load = () => {
     setErr('');
@@ -194,6 +207,19 @@ export default function Guests() {
       if (!next.delete(id)) next.add(id);
       return next;
     });
+  async function exportCsv() {
+    setCsv('busy');
+    setErr('');
+    try {
+      downloadCsv(rows, log, await backend!.fetchContacts());
+      setCsv('done');
+      // stays disabled for a moment: the file can take a second to show up, and a second tap would save it twice
+      setTimeout(() => setCsv(''), 2500);
+    } catch {
+      setErr('Could not load emails and addresses (needs internet).');
+      setCsv('');
+    }
+  }
   async function zip() {
     setPhotoBusy(true);
     setPhotoMsg(await downloadPhotos(chosen, setPhotoMsg).catch(() => 'Could not make the ZIP. Select fewer guests and try again.'));
@@ -232,7 +258,9 @@ export default function Guests() {
       </div>
       <div className="list-tools">
         <button className="link" onClick={load}>↻ Refresh</button>
-        <button className="link" disabled={!rows.length} onClick={() => downloadCsv(rows, log)}>⤓ Download CSV ({rows.length})</button>
+        <button className="link" disabled={!rows.length || !!csv} aria-live="polite" onClick={exportCsv}>
+          {csv === 'busy' ? '⏳ Preparing CSV…' : csv === 'done' ? '✓ CSV downloaded' : `⤓ Download CSV (${rows.length})`}
+        </button>
         <button className="link" disabled={photoBusy} onClick={() => { setPicked(picked ? null : new Set()); setPhotoMsg(''); }}>{picked ? '✕ Cancel' : '☑ Select photos'}</button>
       </div>
       {picked && (
@@ -262,7 +290,7 @@ export default function Guests() {
                 <span>
                   {g.fullName}
                   <small>{chapterName(g.chapterId)} · {g.phone}</small>
-                  <small>{g.attending ? `${g.adults}A + ${g.kids}K · ${g.jain} Jain` : 'Declined'}{g.source === 'walkin' ? ' · walk-in' : ''} · WA {g.waStatus ?? 'pending'}</small>
+                  <small>{g.attending ? `${g.adults}A + ${g.kids}K · ${g.jain} No O/G` : 'Declined'}{g.source === 'walkin' ? ' · walk-in' : ''} · WA {g.waStatus ?? 'pending'}</small>
                 </span>
               </span>
             </button>

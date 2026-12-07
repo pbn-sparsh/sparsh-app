@@ -3,7 +3,7 @@ import { emptyForm } from './types';
 
 // Keeps the half-filled guest form on the phone so a dropped connection never loses it.
 
-const DRAFT_KEY = 'sparsh2027.draft';
+const DRAFT_KEY = 'sparsh2027.draft2';
 
 export function loadDraft(): { form: FormData; step: number } {
   try {

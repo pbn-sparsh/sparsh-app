@@ -12,9 +12,11 @@ const makeCode = () => {
   return 'SP27-' + Array.from(b, (x) => CODE_CHARS[x % CODE_CHARS.length]).join('');
 };
 const strip = (r: Registration): GateGuest => {
-  const { photo: _p, email: _e, ...rest } = r;
+  const { photo: _p, email: _e, address: _a, hd: _h, ...rest } = r;
   void _p;
   void _e;
+  void _a;
+  void _h;
   return rest;
 };
 
@@ -25,6 +27,18 @@ export const localBackend: Backend = {
     if (all.some((r) => r.source === 'online' && r.phone === form.phone)) throw new DuplicateError();
     const reg: Registration = { ...form, id: crypto.randomUUID(), code: makeCode(), createdAt: new Date().toISOString(), source: 'online' };
     await kvSet('srv.regs', [...all, reg]);
+    return reg;
+  },
+  async findResponse(phone, chapterId) {
+    const r = (await kvGet<Registration[]>('srv.regs', [])).find((x) => x.source === 'online' && x.phone === phone && x.chapterId === chapterId);
+    return r ? { ...r, editCode: r.code, hd: undefined } : null;
+  },
+  async updateResponse(form) {
+    const all = await kvGet<Registration[]>('srv.regs', []);
+    const old = all.find((r) => r.code === form.editCode && r.phone === form.phone);
+    if (!old) throw new Error('not found');
+    const reg = { ...old, ...form, updatedAt: new Date().toISOString() };
+    await kvSet('srv.regs', all.map((r) => (r === old ? reg : r)));
     return reg;
   },
   async isRegistered(phone) {
@@ -128,7 +142,11 @@ export const localBackend: Backend = {
   },
   async fetchGuestDetail(id) {
     const r = (await kvGet<Registration[]>('srv.regs', [])).find((x) => x.id === id);
-    return { photo: r?.photo ?? '', email: r?.email ?? '' };
+    return { photo: r?.photo ?? '', email: r?.email ?? '', address: r?.address ?? '' };
+  },
+  async fetchContacts() {
+    const all = await kvGet<Registration[]>('srv.regs', []);
+    return Object.fromEntries(all.map((r) => [r.id, { email: r.email, address: r.address ?? '' }]));
   },
   async fetchAllRegistrations() {
     return (await kvGet<Registration[]>('srv.regs', [])).map(strip);

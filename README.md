@@ -15,7 +15,7 @@ Without Supabase keys, `npm run dev` uses a **dev-only local backend** (this bro
 ## Connect Supabase
 
 1. Create a Supabase project. In the SQL editor run `supabase/migrations/0001_init.sql`.
-2. Also run `0002_whatsapp.sql`, `0003_staff_and_rate_limit.sql`, `0004_who_and_where.sql`, `0005_edit_delete.sql`, `0006_hq_photos.sql`, `0007_phone_check.sql` and `0008_stats_and_pass.sql` (before deploying the app). Create the **first** super admin by hand (Authentication → Users, then the `insert into staff` line at the bottom of `0001_init.sql`). After that, add volunteers inside the app: `/admin` → **Volunteers** (name, email, temporary password, role). That tab uses the `manage-staff` function below.
+2. Also run `0002_whatsapp.sql`, `0003_staff_and_rate_limit.sql`, `0004_who_and_where.sql`, `0005_edit_delete.sql`, `0006_hq_photos.sql`, `0007_phone_check.sql`, `0008_stats_and_pass.sql`, `0009_family_details.sql` and `0010_edit_response.sql` (before deploying the app). Create the **first** super admin by hand (Authentication → Users, then the `insert into staff` line at the bottom of `0001_init.sql`). After that, add volunteers inside the app: `/admin` → **Volunteers** (name, email, temporary password, role). That tab uses the `manage-staff` function below.
 3. Copy `.env.example` to `.env.local` and fill `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (public anon key only; never the service_role key).
 4. In Netlify set the same two variables. The `_redirects` file makes `/admin` work.
 
@@ -53,7 +53,9 @@ Super admin → Guests: open a guest → **Download photo**, or **Select photos*
 
 ## Corrections
 
-Super admin → Guests → open a guest: **Edit**, **Resend WhatsApp** (also use it after changing counts, so the pass shows them) or **Delete**. Gate phones pick up edits and deletions within 5 minutes when online.
+Members can change their own response until 26 December 2026 (**Edit your response** on the form: WhatsApp number + chapter). The WhatsApp number cannot be changed there. The date is in `0010_edit_response.sql` and `src/EditResponse.tsx`.
+
+Super admin → Guests → open a guest: **Edit**, **Resend WhatsApp** (not needed after an edit: the QR code stays the same and the gate shows the latest counts) or **Delete**. Gate phones pick up edits and deletions within 5 minutes when online.
 
 ## WhatsApp (WAPANEL)
 

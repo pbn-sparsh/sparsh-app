@@ -3,14 +3,14 @@ import type { Registration } from './types';
 /** One row of the guest list cached on a gate phone (no big photo). */
 export type GateGuest = Pick<
   Registration,
-  'id' | 'code' | 'fullName' | 'phone' | 'chapterId' | 'company' | 'thumb' | 'attending' | 'adults' | 'kids' | 'jain' | 'special' | 'createdAt' | 'source'
+  'id' | 'code' | 'fullName' | 'phone' | 'chapterId' | 'company' | 'thumb' | 'attending' | 'adults' | 'kids' | 'jain' | 'special' | 'createdAt' | 'source' | 'details'
 > & { waStatus?: string | null; waError?: string | null; updatedAt?: string | null }; // WhatsApp state and last edit time are set by the server
 
 /** Id and last edit time of a registration: enough to know what a phone has to download again. */
 export type GuestStamp = { id: string; updatedAt: string | null };
 
 /** What a super admin can correct. */
-export type GuestPatch = Pick<GateGuest, 'fullName' | 'phone' | 'chapterId' | 'company' | 'attending' | 'adults' | 'kids' | 'jain' | 'special'>;
+export type GuestPatch = Pick<GateGuest, 'fullName' | 'phone' | 'chapterId' | 'company' | 'attending' | 'adults' | 'kids' | 'jain' | 'special'> & Pick<Registration, 'details'> & { email?: string; address?: string };
 
 /** One admit action at a gate. id makes retries idempotent. */
 export interface Entry {

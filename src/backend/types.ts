@@ -8,6 +8,10 @@ export interface Backend {
   sendSuggestion(name: string, text: string): Promise<void>;
   /** Whether this 10 digit number already has an online registration. */
   isRegistered(phone: string): Promise<boolean>;
+  /** A member's own earlier response (number and chapter), ready to edit; null when nothing matches. */
+  findResponse(phone: string, chapterId: string): Promise<FormData | null>;
+  /** Saves an edited response (form.editCode). The server refuses after the last edit date. */
+  updateResponse(form: FormData): Promise<Registration>;
 
   /** Totals shown on the form: people attending (adults + kids) and registrations. */
   eventStats(): Promise<{ people: number; families: number }>;
@@ -33,8 +37,10 @@ export interface Backend {
   fetchDevices(): Promise<DeviceStatus[]>;
   /** thumbs=false leaves the pictures out (the dashboard reloads often and does not show them). */
   fetchAllRegistrations(thumbs?: boolean): Promise<GateGuest[]>;
-  /** Full-size photo and email of one guest (not part of the cached gate list). */
-  fetchGuestDetail(id: string): Promise<{ photo: string; email: string }>;
+  /** Full-size photo, email and home address of one guest (not part of the cached gate list). */
+  fetchGuestDetail(id: string): Promise<{ photo: string; email: string; address: string }>;
+  /** Email and address of every guest, by id: used for the CSV. */
+  fetchContacts(): Promise<Record<string, { email: string; address: string }>>;
   /** Asks the server to (re)send WhatsApp messages that are pending or failed. */
   sendPendingWhatsApp(): Promise<{ sent: number; failed: number; skipped: number }>;
 
@@ -55,4 +61,5 @@ export interface Backend {
 
 export class RateLimitError extends Error {}
 export class DuplicateError extends Error {}
+export class EditClosedError extends Error {}
 export class NotConfiguredError extends Error {}

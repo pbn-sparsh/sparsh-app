@@ -12,7 +12,7 @@
 //           WA_BODY_VARS: body variables as name:field pairs, e.g. contact_name:fullName (fields: fullName, chapter, adults, kids, code)
 //           WA_NAMED_PARAMS: 'true' (default) sends parameter_name for each variable; 'false' sends them positionally
 import { createClient } from '@supabase/supabase-js';
-import { buildPassPng, renderCard } from './pass.ts';
+import { buildPassPng, renderCard, type Image } from './pass.ts';
 
 const env = (k: string, d = '') => Deno.env.get(k) ?? d;
 const sb = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false } });
@@ -103,19 +103,19 @@ async function sendOne(id: string): Promise<'sent' | 'failed' | 'skipped'> {
     } else {
       const tpl = env('WA_TEMPLATE_ATTENDING');
       if (!tpl) return await fail('WA_TEMPLATE_ATTENDING is not set');
-      let png: Uint8Array;
+      let image: Image;
       try {
-        png = await renderCard({
+        image = await renderCard({
           code: claimed.code, name: claimed.full_name, chapter: CHAPTERS[claimed.chapter_id] ?? claimed.chapter_id,
           adults: claimed.adults, kids: claimed.kids, photo: claimed.photo ?? '',
         });
       } catch (e) {
         console.error('full pass failed, sending plain QR:', e instanceof Error ? e.message : e);
-        png = buildPassPng(claimed.code);
+        image = { bytes: buildPassPng(claimed.code), type: 'image/png' };
       }
       // Unguessable file name: registration id + random token.
-      const path = `${claimed.id}-${crypto.randomUUID().replaceAll('-', '')}.png`;
-      const up = await sb.storage.from('passes').upload(path, png, { contentType: 'image/png', upsert: true });
+      const path = `${claimed.id}-${crypto.randomUUID().replaceAll('-', '')}.${image.type === 'image/jpeg' ? 'jpg' : 'png'}`;
+      const up = await sb.storage.from('passes').upload(path, image.bytes, { contentType: image.type, upsert: true });
       if (up.error) return await fail('Upload failed: ' + up.error.message);
       const url = sb.storage.from('passes').getPublicUrl(path).data.publicUrl;
       await sb.from('registrations').update({ pass_url: url }).eq('id', id);

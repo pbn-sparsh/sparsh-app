@@ -10,6 +10,7 @@ import { makeFont, textPath, type Fonts } from './text.ts';
 
 const WASM = 'https://unpkg.com/@resvg/resvg-wasm@2.6.2/index_bg.wasm';
 const HB_WASM = 'https://unpkg.com/harfbuzzjs@0.3.6/hb.wasm';
+const JPEG_WASM = 'https://unpkg.com/@jsquash/jpeg@1.5.0/codec/enc/mozjpeg_enc.wasm';
 // Plus Jakarta Sans is the font of the guest form; Noto covers Gujarati names.
 const CDN = 'https://cdn.jsdelivr.net/gh/';
 const JAKARTA = 'tokotype/PlusJakartaSans@master/fonts/ttf/PlusJakartaSans-';
@@ -41,7 +42,24 @@ function load() {
   return assets;
 }
 
-export async function renderCard(d: CardData): Promise<Uint8Array> {
+// JPEG makes the pass much lighter to download than PNG. Loaded separately: if it fails, the PNG is sent.
+let jpeg: Promise<(image: unknown, options: { quality: number }) => Promise<ArrayBuffer>> | null = null;
+function loadJpeg() {
+  jpeg ??= (async () => {
+    const mod = await import('@jsquash/jpeg/encode.js');
+    await mod.init(await WebAssembly.compile(await get(JPEG_WASM)));
+    return mod.default as any;
+  })();
+  jpeg.catch(() => (jpeg = null));
+  return jpeg;
+}
+
+export interface Image {
+  bytes: Uint8Array;
+  type: 'image/jpeg' | 'image/png';
+}
+
+export async function renderCard(d: CardData): Promise<Image> {
   const { hb, fonts } = await load();
   const qr = QRCode.create(d.code, { errorCorrectionLevel: 'M' });
   const svg = cardSvg(
@@ -51,7 +69,15 @@ export async function renderCard(d: CardData): Promise<Uint8Array> {
     { logo: LOGO, photo: d.photo },
   );
   // 720px wide keeps the file small and the render well inside the function's CPU limit.
-  return new Resvg(svg, { fitTo: { mode: 'width', value: 720 } }).render().asPng();
+  const image = new Resvg(svg, { fitTo: { mode: 'width', value: 720 } }).render();
+  try {
+    const encode = await loadJpeg();
+    const pixels = { data: new Uint8ClampedArray(image.pixels), width: image.width, height: image.height };
+    return { bytes: new Uint8Array(await encode(pixels, { quality: 82 })), type: 'image/jpeg' };
+  } catch (e) {
+    console.error('JPEG encoding failed, sending PNG:', e instanceof Error ? e.message : e);
+    return { bytes: image.asPng(), type: 'image/png' };
+  }
 }
 
 const MAROON = [0x5c, 0x0e, 0x18];

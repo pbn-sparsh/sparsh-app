@@ -16,9 +16,9 @@ function load(src: string): Promise<HTMLImageElement> {
   });
 }
 
-const FAMILY = "'Plus Jakarta Sans Variable', 'Noto Sans Gujarati', sans-serif";
+const FAMILY = "'Plus Jakarta Sans Variable', 'Anek Gujarati Variable', sans-serif";
 
-/** The invitation pass as a PNG data URL: same design as the WhatsApp image (card.ts). */
+/** The invitation pass as a JPEG data URL: same design as the WhatsApp image (card.ts). */
 export async function passDataUrl(reg: PassData): Promise<string> {
   const lines: { body: string; y: number; size: number; fill: string; weight: Weight; spacing: number }[] = [];
   const chapter = CHAPTERS.find((c) => c.id === reg.chapterId)?.name ?? '';
@@ -48,13 +48,11 @@ export async function passDataUrl(reg: PassData): Promise<string> {
   g.drawImage(frame, 0, 0);
   g.drawImage(logo, CARD.logo.x, CARD.logo.y, CARD.logo.w, CARD.logo.h);
   if (photo) {
-    const { cx, cy, r } = CARD.photo;
-    const s = Math.max((r * 2) / photo.width, (r * 2) / photo.height);
+    const box = CARD.photo;
+    const s = Math.max(box.w / photo.width, box.h / photo.height);
     g.save();
-    g.beginPath();
-    g.arc(cx, cy, r, 0, Math.PI * 2);
-    g.clip();
-    g.drawImage(photo, cx - (photo.width * s) / 2, cy - (photo.height * s) / 2, photo.width * s, photo.height * s);
+    g.clip(new Path2D(box.clip));
+    g.drawImage(photo, box.x + (box.w - photo.width * s) / 2, box.y + (box.h - photo.height * s) / 2, photo.width * s, photo.height * s);
     g.restore();
   }
   g.textAlign = 'center';
@@ -64,12 +62,12 @@ export async function passDataUrl(reg: PassData): Promise<string> {
     g.fillStyle = l.fill;
     g.fillText(l.body, CARD.W / 2, l.y, 760);
   }
-  return c.toDataURL('image/png');
+  return c.toDataURL('image/jpeg', 0.86);
 }
 
 export async function downloadPass(reg: PassData) {
   const a = document.createElement('a');
-  a.download = `sparsh-2027-${reg.code}.png`;
+  a.download = `sparsh-2027-${reg.code}.jpg`;
   a.href = await passDataUrl(reg);
   a.click();
 }

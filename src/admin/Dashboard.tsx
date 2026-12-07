@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { backend } from '../backend';
 import { importBackup } from '../backup';
 import { CHAPTERS } from '../chapters';
+import { AGE_BANDS, COMPANIONS } from '../family';
 import { whoWhere, type DeviceStatus, type Entry, type GateGuest, type Suggestion } from '../model';
 
 interface Data {
@@ -149,7 +150,10 @@ export default function Dashboard({ online }: { online: boolean }) {
       failed: regs.filter((r) => r.waStatus === 'failed').length,
       pending: regs.filter((r) => !r.waStatus || r.waStatus === 'sending').length,
     };
+    const byAge = AGE_BANDS.map((label, b) => ({ label: `Age ${label}`, a: att.reduce((n, r) => n + (r.details?.children[b * 2] ?? 0) + (r.details?.children[b * 2 + 1] ?? 0), 0) }));
+    const withWhom = COMPANIONS.map((c) => ({ label: c.label, a: att.filter((r) => r.details?.companion === c.id).length }));
     return {
+      byAge, withWhom,
       wa,
       att: att.length, declined, adults, kids, jain, regular: adults + kids - jain,
       inA, inK, inJain, inRegular: inA + inK - inJain,
@@ -209,8 +213,15 @@ export default function Dashboard({ online }: { online: boolean }) {
       )}
       <section className="card">
         <h2>Food</h2>
-        <Bars rows={[{ label: 'Jain', a: m.jain, b: m.inJain }, { label: 'Regular', a: m.regular, b: m.inRegular }]} />
+        <Bars rows={[{ label: 'No O/G', a: m.jain, b: m.inJain }, { label: 'Regular', a: m.regular, b: m.inRegular }]} />
         <p className="muted small">Bars show arrived/expected. Arrived food is a pro-rata estimate.</p>
+      </section>
+      <section className="card">
+        <h2>Family</h2>
+        <p className="muted small">Children by age</p>
+        <Bars rows={m.byAge} />
+        <p className="muted small">Coming with</p>
+        <Bars rows={m.withWhom} />
       </section>
       <section className="card">
         <h2>Chapters</h2>

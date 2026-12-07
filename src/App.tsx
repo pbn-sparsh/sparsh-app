@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { CHAPTERS } from './chapters';
 import { T } from './i18n';
+import EditResponse, { canEdit } from './EditResponse';
 import EventCard from './EventCard';
+import FamilyStep from './FamilyStep';
+import { childCount, childList, companionLabel, emptyDetails, type Details } from './family';
 import FindPass from './FindPass';
-import { passUrl, savePass } from './myPass';
+import { dropPass, passUrl, savePass } from './myPass';
 import PhotoCropper from './PhotoCropper';
 import { downloadPass, passDataUrl } from './pass';
-import { backend, DuplicateError, RateLimitError } from './backend';
+import { backend, DuplicateError, EditClosedError, RateLimitError } from './backend';
 import { clearDraft, loadDraft, saveDraft } from './storage';
 import type { FormData, Registration } from './types';
 import { emptyForm } from './types';
@@ -20,33 +23,26 @@ function normalizePhone(input: string): string {
   return d;
 }
 
-function validateDetails(f: FormData): Errors {
+const PHONE = /^[6-9]\d{9}$/;
+
+/** First page: kept to four fields so it is quick. */
+function validateStart(f: FormData): Errors {
   const e: Errors = {};
-  if (!f.fullName.trim()) e.fullName = T.required;
-  if (!/^[6-9]\d{9}$/.test(normalizePhone(f.phone))) e.phone = T.phoneInvalid;
+  if (!f.details?.first.trim()) e.first = T.required;
+  if (!f.details?.last.trim()) e.last = T.required;
   if (!f.chapterId) e.chapterId = T.required;
-  if (!f.company.trim()) e.company = T.required;
-  if (f.email.trim() && !/^\S+@\S+\.\S+$/.test(f.email.trim())) e.email = T.emailInvalid;
   if (!f.photo) e.photo = T.photoRequired;
   return e;
 }
 
-function Stepper(props: { label: string; value: number; min: number; max: number; onChange: (n: number) => void }) {
-  const { label, value, min, max, onChange } = props;
-  return (
-    <div className="field">
-      <span className="field-label">{label}</span>
-      <div className="stepper">
-        <button type="button" aria-label="−" disabled={value <= min} onClick={() => onChange(value - 1)}>
-          −
-        </button>
-        <output>{value}</output>
-        <button type="button" aria-label="+" disabled={value >= max} onClick={() => onChange(value + 1)}>
-          +
-        </button>
-      </div>
-    </div>
-  );
+/** Contact page. Someone who cannot come only gives the number. */
+function validateContact(f: FormData): Errors {
+  const e: Errors = {};
+  if (!PHONE.test(normalizePhone(f.phone))) e.phone = T.phoneInvalid;
+  if (f.attending === false) return e;
+  if (!/^\S+@\S+\.\S+$/.test(f.email.trim())) e.email = T.emailInvalid;
+  if (!f.address?.trim()) e.address = T.required;
+  return e;
 }
 
 function Field(props: { label: string; error?: string; hint?: string; children: React.ReactNode }) {
@@ -119,12 +115,14 @@ export default function App() {
 
   const set = <K extends keyof FormData>(k: K, v: FormData[K]) => setForm((f) => ({ ...f, [k]: v }));
   const chapter = CHAPTERS.find((c) => c.id === form.chapterId);
-  const total = form.adults + form.kids;
-  const jain = Math.min(form.jain, total);
-
-  function setCounts(adults: number, kids: number) {
-    setForm((f) => ({ ...f, adults, kids, jain: Math.min(f.jain, adults + kids) }));
-  }
+  const details = form.details ?? emptyDetails();
+  const kids = childCount(details.children);
+  const adults = 1 + (details.companion ? 1 : 0);
+  /** The pass, the gate and the admin all use fullName, so it follows first and last name. */
+  const setDetails = (d: Details) => setForm((f) => ({ ...f, details: d, fullName: `${d.first.trim()} ${d.last.trim()}`.trim() }));
+  const declined = form.attending === false;
+  const editing = !!form.editCode;
+  const [lookup, setLookup] = useState(false);
 
   const [cropFile, setCropFile] = useState<File | null>(null);
 
@@ -152,19 +150,39 @@ export default function App() {
   }
 
   useEffect(() => {
-    if (step === 1) checkPhone(phone);
+    if (step === 2 && !editing) checkPhone(phone);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phone, step]);
 
-  async function toAttend() {
-    const e = validateDetails(form);
+  function answer(attending: boolean) {
+    const e = validateStart(form);
+    setErrors(e);
+    setSubmitError('');
+    if (Object.keys(e).length) return;
+    set('attending', attending);
+    setStep(2);
+  }
+
+  async function fromContact() {
+    const e = validateContact(form);
     setErrors(e);
     if (e.phone) return;
     setChecking(true);
-    const taken = phoneTaken || (await checkPhone(phone));
+    const taken = !editing && (phoneTaken || (await checkPhone(phone)));
     setChecking(false);
-    if (!taken && Object.keys(e).length === 0) setStep(2);
+    if (taken || Object.keys(e).length) return;
+    if (declined) submit({ ...form, adults: 0, kids: 0, jain: 0, special: '', details: { ...details, companion: '', children: emptyDetails().children } });
+    else setStep(3);
   }
+
+  function toReview() {
+    if (!details.food) return setErrors({ food: T.foodRequired });
+    setErrors({});
+    setStep(4);
+  }
+
+  /** Counts as the gate and the dashboard use them; the server works them out again. */
+  const complete = (): FormData => ({ ...form, attending: true, adults, kids, jain: details.food === 'nog' ? adults + kids : 0 });
 
   async function submit(f: FormData) {
     setSubmitError('');
@@ -172,22 +190,17 @@ export default function App() {
     setBusy(true);
     try {
       if (!backend) throw new Error('not configured');
-      const reg = await backend.submitRegistration({ ...f, phone: normalizePhone(f.phone), fullName: f.fullName.trim() });
+      const data = { ...f, phone: normalizePhone(f.phone), fullName: f.fullName.trim() };
+      const reg = await (data.editCode ? backend.updateResponse(data) : backend.submitRegistration(data));
       clearDraft();
-      if (reg.attending) await savePass(reg).catch(() => {});
+      await (reg.attending ? savePass(reg) : dropPass(reg.code)).catch(() => {});
       setDone(reg);
       setStep(5);
     } catch (err) {
-      setSubmitError(err instanceof DuplicateError ? T.duplicate : err instanceof RateLimitError ? T.tooMany : T.needInternet);
+      setSubmitError(err instanceof EditClosedError ? T.editClosed : err instanceof DuplicateError ? T.duplicate : err instanceof RateLimitError ? T.tooMany : T.needInternet);
     } finally {
       setBusy(false);
     }
-  }
-
-  function declineAndSubmit() {
-    const f = { ...form, attending: false, adults: 0, kids: 0, jain: 0, special: '' };
-    setForm(f);
-    submit(f);
   }
 
   function again() {
@@ -197,7 +210,6 @@ export default function App() {
     setStep(1);
   }
 
-  const progress = Math.min(step, 4);
 
   return (
     <>
@@ -208,29 +220,48 @@ export default function App() {
       </header>
       <main className="wrap">
         {!backend && <p className="alert bad">Backend is not configured (missing Supabase keys).</p>}
-        {step === 1 && (
+        {step === 1 && !editing && !lookup && (
           <>
             <EventCard />
             <FindPass />
           </>
         )}
-        {step < 5 && (
+        {step === 1 && lookup && (
+          <EditResponse
+            onBack={() => setLookup(false)}
+            onFound={(found) => { setForm(found); setErrors({}); setSubmitError(''); setLookup(false); window.scrollTo(0, 0); }}
+          />
+        )}
+        {step < 5 && !lookup && (
           <section className="card">
-            <div className="progress" aria-hidden>
-              {[1, 2, 3, 4].map((n) => (
-                <span key={n} className={n <= progress ? 'on' : ''} />
-              ))}
-            </div>
-            <p className="step-label">{T.step(progress, T.stepNames[progress - 1])}</p>
+            {editing && (
+              <p className="alert warn">
+                {T.editing} <button type="button" className="link" onClick={again}>{T.editCancel}</button>
+              </p>
+            )}
+            {step > 1 && !declined && (
+              <>
+                <div className="progress" aria-hidden>
+                  {[2, 3, 4].map((n) => (
+                    <span key={n} className={n <= step ? 'on' : ''} />
+                  ))}
+                </div>
+                <p className="step-label">{T.step(step - 1, T.stepNames[step - 2])}</p>
+              </>
+            )}
+            {step > 1 && <p className="who">{form.fullName} · {chapter?.name}</p>}
 
             {step === 1 && (
               <div>
-                <Field label={T.fullName + ' *'} error={errors.fullName}>
-                  <input value={form.fullName} maxLength={120} autoComplete="name" onChange={(e) => set('fullName', e.target.value)} />
-                </Field>
-                <Field label={T.whatsapp + ' *'} error={phoneTaken ? T.duplicate : errors.phone} hint={T.whatsappHint}>
-                  <input value={form.phone} inputMode="numeric" autoComplete="tel" maxLength={16} placeholder="9876543210" onChange={(e) => set('phone', e.target.value)} />
-                </Field>
+                <h2>{T.attendTitle}</h2>
+                <div className="two-col">
+                  <Field label={T.firstName + ' *'} error={errors.first}>
+                    <input value={details.first} maxLength={60} autoComplete="given-name" onChange={(e) => setDetails({ ...details, first: e.target.value })} />
+                  </Field>
+                  <Field label={T.lastName + ' *'} error={errors.last}>
+                    <input value={details.last} maxLength={60} autoComplete="family-name" onChange={(e) => setDetails({ ...details, last: e.target.value })} />
+                  </Field>
+                </div>
                 <Field label={T.chapter + ' *'} error={errors.chapterId}>
                   <select value={form.chapterId} onChange={(e) => set('chapterId', e.target.value)}>
                     <option value="">{T.chapterPick}</option>
@@ -240,15 +271,6 @@ export default function App() {
                       </option>
                     ))}
                   </select>
-                </Field>
-                <Field label={T.city}>
-                  <input value={chapter?.city ?? ''} readOnly tabIndex={-1} className="readonly" />
-                </Field>
-                <Field label={T.company + ' *'} error={errors.company}>
-                  <input value={form.company} maxLength={120} autoComplete="organization" onChange={(e) => set('company', e.target.value)} />
-                </Field>
-                <Field label={T.email} error={errors.email}>
-                  <input type="email" value={form.email} maxLength={120} autoComplete="email" onChange={(e) => set('email', e.target.value)} />
                 </Field>
                 <div className="field">
                   <span className="field-label">{T.photo} *</span>
@@ -262,47 +284,60 @@ export default function App() {
                   {errors.photo && <span className="error">{errors.photo}</span>}
                 </div>
                 <p className="muted small">{T.privacy}</p>
-                {phoneTaken && <p className="error">{T.duplicate}</p>}
-                <button type="button" className="btn gold block" disabled={phoneTaken || checking} onClick={toAttend}>
-                  {checking ? '…' : T.cont}
-                </button>
+                {Object.values(errors).some(Boolean) && <p className="error">{T.checkAbove}</p>}
+                <div className="choices">
+                  <button type="button" className="btn gold choice" onClick={() => answer(true)}>
+                    {T.attendYes}
+                    <small>{T.attendYesSub}</small>
+                  </button>
+                  <button type="button" className="btn ghost choice" onClick={() => answer(false)}>
+                    {T.attendNo}
+                  </button>
+                </div>
+                {!editing && canEdit() && (
+                  <button type="button" className="link center" onClick={() => { setLookup(true); window.scrollTo(0, 0); }}>{T.editResponse}</button>
+                )}
               </div>
             )}
 
             {step === 2 && (
               <div>
-                <h2>{T.attendTitle}</h2>
-                <div className="choices">
-                  <button type="button" className="btn gold choice" disabled={busy} onClick={() => { set('attending', true); setStep(3); }}>
-                    {T.attendYes}
-                    <small>{T.attendYesSub}</small>
-                  </button>
-                  <button type="button" className="btn maroon choice" disabled={busy} onClick={declineAndSubmit}>
-                    {busy ? T.submitting : T.attendNo}
-                    <small>{T.attendNoSub}</small>
+                {declined && <h2>{T.declineTitle}</h2>}
+                <Field label={T.whatsapp + ' *'} error={phoneTaken && !editing ? T.duplicate : errors.phone} hint={editing ? T.phoneLocked : T.whatsappHint}>
+                  <input value={form.phone} readOnly={editing} inputMode="numeric" autoComplete="tel" maxLength={16} placeholder="9876543210" onChange={(e) => set('phone', e.target.value)} />
+                </Field>
+                {!declined && (
+                  <>
+                    <Field label={T.email + ' *'} error={errors.email}>
+                      <input type="email" value={form.email} maxLength={120} autoComplete="email" onChange={(e) => set('email', e.target.value)} />
+                    </Field>
+                    <Field label={T.address + ' *'} error={errors.address}>
+                      <textarea value={form.address ?? ''} maxLength={300} autoComplete="street-address" rows={3} onChange={(e) => set('address', e.target.value)} />
+                    </Field>
+                    <Field label={T.company}>
+                      <input value={form.company} maxLength={120} autoComplete="organization" onChange={(e) => set('company', e.target.value)} />
+                    </Field>
+                  </>
+                )}
+                {submitError && <p className="error">{submitError}</p>}
+                <div className="row">
+                  <button type="button" className="btn ghost" onClick={() => setStep(1)}>{T.back}</button>
+                  <button type="button" className="btn gold" disabled={(phoneTaken && !editing) || checking || busy} onClick={fromContact}>
+                    {busy ? T.submitting : checking ? '…' : declined ? T.submit : T.cont}
                   </button>
                 </div>
-                {submitError && <p className="error">{submitError}</p>}
-                <button type="button" className="btn ghost" onClick={() => setStep(1)}>
-                  {T.back}
-                </button>
               </div>
             )}
 
             {step === 3 && (
               <div>
-                <Stepper label={T.adults} value={form.adults} min={1} max={10} onChange={(n) => setCounts(n, form.kids)} />
-                <Stepper label={T.kids} value={form.kids} min={0} max={10} onChange={(n) => setCounts(form.adults, n)} />
-                <p className="total">{T.total}: <strong>{total}</strong></p>
-                <h3>{T.food}</h3>
-                <Stepper label={T.jain} value={jain} min={0} max={total} onChange={(n) => set('jain', n)} />
-                <p className="total">{T.regular}: <strong>{total - jain}</strong></p>
+                <FamilyStep details={details} onChange={setDetails} foodError={details.food ? undefined : errors.food} />
                 <Field label={T.special}>
                   <textarea value={form.special} maxLength={500} onChange={(e) => set('special', e.target.value)} />
                 </Field>
                 <div className="row">
                   <button type="button" className="btn ghost" onClick={() => setStep(2)}>{T.back}</button>
-                  <button type="button" className="btn gold" onClick={() => { set('jain', jain); setStep(4); }}>{T.review}</button>
+                  <button type="button" className="btn gold" onClick={toReview}>{T.review}</button>
                 </div>
               </div>
             )}
@@ -311,31 +346,36 @@ export default function App() {
               <div>
                 <h2>{T.reviewTitle}</h2>
                 <div className="review">
-                  <div className="review-head"><strong>{T.stepNames[0]}</strong><button type="button" className="link" onClick={() => setStep(1)}>{T.edit}</button></div>
+                  <div className="review-head"><strong>{T.reviewYou}</strong><button type="button" className="link" onClick={() => setStep(1)}>{T.edit}</button></div>
                   {form.photo && <img className="review-photo" src={form.photo} alt="" />}
                   <dl>
                     <dt>{T.fullName}</dt><dd>{form.fullName}</dd>
-                    <dt>{T.whatsapp}</dt><dd>+91 {normalizePhone(form.phone)}</dd>
                     <dt>{T.chapter}</dt><dd>{chapter?.name} · {chapter?.city}</dd>
-                    <dt>{T.company}</dt><dd>{form.company}</dd>
-                    {form.email && (<><dt>Email</dt><dd>{form.email}</dd></>)}
                   </dl>
                 </div>
                 <div className="review">
-                  <div className="review-head"><strong>{T.stepNames[2]}</strong><button type="button" className="link" onClick={() => setStep(3)}>{T.edit}</button></div>
+                  <div className="review-head"><strong>{T.stepNames[0]}</strong><button type="button" className="link" onClick={() => setStep(2)}>{T.edit}</button></div>
                   <dl>
-                    <dt>Adults</dt><dd>{form.adults}</dd>
-                    <dt>{T.kids}</dt><dd>{form.kids}</dd>
-                    <dt>{T.jain}</dt><dd>{jain}</dd>
-                    <dt>{T.regular}</dt><dd>{total - jain}</dd>
+                    <dt>{T.whatsapp}</dt><dd>+91 {phone}</dd>
+                    <dt>Email</dt><dd>{form.email}</dd>
+                    <dt>{T.address}</dt><dd>{form.address}</dd>
+                    {form.company && (<><dt>{T.company}</dt><dd>{form.company}</dd></>)}
+                  </dl>
+                </div>
+                <div className="review">
+                  <div className="review-head"><strong>{T.stepNames[1]}</strong><button type="button" className="link" onClick={() => setStep(3)}>{T.edit}</button></div>
+                  <dl>
+                    <dt>{T.food}</dt><dd>{details.food === 'nog' ? T.noOnion : T.regular}</dd>
+                    <dt>{T.companionShort}</dt><dd>{companionLabel(details.companion) || '—'}</dd>
+                    <dt>{T.children}</dt><dd>{kids ? childList(details.children).map((c) => <div key={c}>{c}</div>) : '—'}</dd>
+                    <dt>{T.total}</dt><dd><strong>{adults + kids}</strong></dd>
                     {form.special && (<><dt>{T.special}</dt><dd>{form.special}</dd></>)}
                   </dl>
                 </div>
                 {submitError && <p className="error">{submitError}</p>}
-                <p className="muted small">{T.privacy}</p>
                 <div className="row">
                   <button type="button" className="btn ghost" onClick={() => setStep(3)}>{T.back}</button>
-                  <button type="button" className="btn gold" disabled={busy} onClick={() => submit({ ...form, attending: true, jain })}>
+                  <button type="button" className="btn gold" disabled={busy} onClick={() => submit(complete())}>
                     {busy ? T.submitting : T.submit}
                   </button>
                 </div>
@@ -346,7 +386,7 @@ export default function App() {
 
         {step === 5 && done && (
           <section className="card" aria-live="polite">
-            <h2>{done.attending ? T.thanksYes : T.thanksNo}</h2>
+            <h2>{done.editCode ? T.updated : done.attending ? T.thanksYes : T.thanksNo}</h2>
             {done.attending && (
               <>
                 <Pass reg={done} />
