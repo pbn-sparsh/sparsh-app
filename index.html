@@ -11,7 +11,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icons/icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="style.css?v=24">
+  <link rel="stylesheet" href="style.css?v=26">
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to registration</a>
@@ -28,30 +28,25 @@
       </h1>
       <p class="hero-tagline">&ldquo;A celebration that connects hearts, appreciates achievements and creates lasting memories.&rdquo;</p>
       <section class="event-panel" aria-labelledby="event-details-title">
-        <h2 id="event-details-title" class="event-kicker">Event details</h2>
-        <dl class="event-facts">
-          <div>
-            <dt>Date</dt>
-            <dd>03 Jan, 2027</dd>
+        <h2 id="event-details-title" class="sr-only">Event details</h2>
+        <div class="event-brief">
+          <div class="event-brief-main">
+            <p class="event-date">Sunday, 3 January 2027</p>
+            <p class="event-time">1PM onwards</p>
+            <p class="event-venue">Sampada Festivity, Surat</p>
+            <a class="event-map" href="https://maps.app.goo.gl/tdYMeeZ5kCVq5GyZ9" target="_blank" rel="noopener noreferrer">Map<span class="sr-only">, opens Google Maps</span></a>
           </div>
-          <div>
-            <dt>Time</dt>
-            <dd>1PM onwards</dd>
+          <div class="event-brief-stats">
+            <p class="event-days" role="timer">
+              <strong id="count-days">0</strong>
+              <span id="days-label">days to go</span>
+            </p>
+            <p class="event-turnout hidden">
+              <strong id="registered-people"></strong>
+              <span>people registered <span aria-hidden="true">·</span> <strong id="registered-families"></strong> families</span>
+            </p>
           </div>
-          <div>
-            <dt>Venue</dt>
-            <dd>Sampada Festivity, Ring road, behind railway bridge, near anthem circle, Surat</dd>
-          </div>
-        </dl>
-        <p class="event-kicker" id="days-label">Days to go</p>
-        <div class="countdown-grid" role="timer" aria-labelledby="days-label">
-          <div><strong id="count-days">0</strong><span>Days</span></div>
-          <div><strong id="count-hours">00</strong><span>Hours</span></div>
-          <div><strong id="count-mins">00</strong><span>Minutes</span></div>
-          <div><strong id="count-secs">00</strong><span>Seconds</span></div>
         </div>
-        <p class="event-kicker">Total people registered</p>
-        <p class="registered-total"><strong id="registered-count">—</strong></p>
       </section>
     </header>
 
@@ -60,7 +55,7 @@
       <section id="screen-attend" class="card" aria-labelledby="attend-title">
         <p id="edit-banner" class="edit-banner hidden" role="status"></p>
         <h2 id="attend-title" class="serif" style="margin-top:0;color:var(--indigo-900);font-size:1.55rem;">Will you be attending Sparsh 2027?</h2>
-        <p style="color:var(--ink-muted);margin-top:0;">Add your name, chapter, and photo first. If you can't join us this time, you are still warmly welcome — we'll save your details and look forward to seeing you at the next Sparsh.</p>
+        <p style="color:var(--ink-muted);margin-top:0;">Add your name, chapter, and photo. If you can't join this time, you're still welcome — we'll save your details.</p>
         <form id="identity-form" novalidate>
           <div class="grid-2">
             <div class="field">
@@ -374,6 +369,6 @@
   <script src="lib/qrcode.min.js"></script>
   <script src="db.js?v=20"></script>
   <script src="backup.js?v=20"></script>
-  <script src="app.js?v=22"></script>
+  <script src="app.js?v=27"></script>
 </body>
 </html>

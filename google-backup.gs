@@ -395,14 +395,18 @@ function lookupRegistration_(phone, code) {
 function countRegistrations_() {
   var sheet = getSpreadsheet_().getSheetByName('Registrations');
   var last = sheet.getLastRow();
-  if (last < 2) return { ok: true, count: 0 };
+  if (last < 2) return { ok: true, count: 0, people: 0, families: 0 };
   var rows = sheet.getRange(2, 1, last - 1, 29).getValues();
-  var count = 0;
+  var families = 0;
+  var people = 0;
   var i;
   for (i = 0; i < rows.length; i++) {
     if (!String(rows[i][0] || '').trim()) continue;
     if (String(rows[i][28] || '') === 'No') continue;
-    count += 1;
+    families += 1;
+    var party = Number(rows[i][14]);
+    if (!party || party < 1) party = 1;
+    people += party;
   }
-  return { ok: true, count: count };
+  return { ok: true, count: people, people: people, families: families };
 }

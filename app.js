@@ -1267,43 +1267,50 @@
       });
   }
 
-  function padTime(n) {
-    n = String(n);
-    return n.length < 2 ? '0' + n : n;
+  function kolkataDay(ms) {
+    var parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Kolkata',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    }).formatToParts(new Date(ms));
+    var map = {};
+    parts.forEach(function (part) {
+      map[part.type] = part.value;
+    });
+    return Date.UTC(Number(map.year), Number(map.month) - 1, Number(map.day));
   }
 
   function startCountdown() {
     function tick() {
       var label = $('days-label');
       var daysEl = $('count-days');
-      var hoursEl = $('count-hours');
-      var minsEl = $('count-mins');
-      var secsEl = $('count-secs');
       if (!daysEl) return;
-      var diff = EVENT_START_MS - Date.now();
-      if (diff < 0) diff = 0;
-      var total = Math.floor(diff / 1000);
-      var days = Math.floor(total / 86400);
-      var hours = Math.floor((total % 86400) / 3600);
-      var mins = Math.floor((total % 3600) / 60);
-      var secs = total % 60;
+      if (Date.now() >= EVENT_START_MS) {
+        daysEl.textContent = '0';
+        if (label) label.textContent = 'Event day';
+        return;
+      }
+      var days = Math.round((kolkataDay(EVENT_START_MS) - kolkataDay(Date.now())) / 86400000);
+      if (days < 0) days = 0;
       daysEl.textContent = String(days);
-      hoursEl.textContent = padTime(hours);
-      minsEl.textContent = padTime(mins);
-      secsEl.textContent = padTime(secs);
-      if (label) label.textContent = diff === 0 ? 'Event day' : 'Days to go';
+      if (label) label.textContent = days === 1 ? 'day to go' : days === 0 ? 'Today' : 'days to go';
     }
     tick();
-    setInterval(tick, 1000);
+    setInterval(tick, 60000);
   }
 
   function refreshRegistrationCount() {
-    var el = $('registered-count');
-    if (!el || !SparshBackup.countRegistrations) return;
+    var line = document.querySelector('.event-turnout');
+    var peopleEl = $('registered-people');
+    var familiesEl = $('registered-families');
+    if (!line || !peopleEl || !familiesEl || !SparshBackup.countRegistrations) return;
     SparshBackup.countRegistrations().then(function (result) {
-      if (result && result.ok === true && typeof result.count === 'number') {
-        el.textContent = String(result.count);
-      }
+      if (!result || result.ok !== true) return;
+      if (typeof result.people !== 'number' || typeof result.families !== 'number') return;
+      peopleEl.textContent = String(result.people);
+      familiesEl.textContent = String(result.families);
+      line.classList.remove('hidden');
     });
   }
 
