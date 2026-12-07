@@ -131,6 +131,14 @@ export const supabaseBackend: Backend = {
       if (/rate_limited/.test(error.message)) throw new RateLimitError();
       throw error;
     }
+    // Not awaited: the pass must not wait for a big upload on a weak network. If it fails,
+    // the 800px photo saved with the registration is what gets downloaded.
+    if (f.hd) {
+      fetch(f.hd)
+        .then((r) => r.blob())
+        .then((blob) => sb().storage.from('photos').upload(`${data.id}.jpg`, blob, { contentType: 'image/jpeg' }))
+        .catch(() => {});
+    }
     return { ...f, id: data.id, code: data.code, createdAt: data.created_at, source: 'online' };
   },
   async sendSuggestion(name, text) {
@@ -243,6 +251,7 @@ export const supabaseBackend: Backend = {
   async deleteRegistration(id) {
     const { error } = await sb().from('registrations').delete().eq('id', id).select('id').single();
     if (error) throw error;
+    await sb().storage.from('photos').remove([`${id}.jpg`]).catch(() => {});
   },
   async resendWhatsApp(id) {
     // the sender only picks up rows that are not already sent
@@ -272,6 +281,13 @@ export const supabaseBackend: Backend = {
     const { data, error } = await sb().from('registrations').select('photo,email').eq('id', id).single();
     if (error) throw error;
     return { photo: data.photo ?? '', email: data.email ?? '' };
+  },
+  async fetchPhoto(id) {
+    const { data } = await sb().storage.from('photos').download(`${id}.jpg`);
+    if (data) return { blob: data, hq: true };
+    // walk-ins, older registrations and failed uploads only have the photo kept in the database
+    const { photo } = await this.fetchGuestDetail(id);
+    return photo ? { blob: await (await fetch(photo)).blob(), hq: false } : null;
   },
   async fetchAllRegistrations(thumbs = true) {
     return (await fetchAll('registrations', thumbs ? GUEST_COLS : GUEST_COLS.replace('thumb,', ''))).map(toGuest);

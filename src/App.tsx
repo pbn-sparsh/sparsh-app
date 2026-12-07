@@ -329,8 +329,8 @@ export default function App() {
             file={cropFile}
             onCancel={() => setCropFile(null)}
             onError={() => { setCropFile(null); setErrors((e) => ({ ...e, photo: T.photoRequired })); }}
-            onDone={(photo, thumb) => {
-              setForm((f) => ({ ...f, photo, thumb }));
+            onDone={(photo, thumb, hd) => {
+              setForm((f) => ({ ...f, photo, thumb, hd }));
               setErrors((e) => ({ ...e, photo: undefined }));
               setCropFile(null);
             }}

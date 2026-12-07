@@ -88,6 +88,11 @@ export const localBackend: Backend = {
   async resendWhatsApp() {
     return 'skipped' as const; // WhatsApp only exists with the real backend
   },
+  async fetchPhoto(id) {
+    const r = (await kvGet<Registration[]>('srv.regs', [])).find((x) => x.id === id);
+    const url = r?.hd || r?.photo;
+    return url ? { blob: await (await fetch(url)).blob(), hq: !!r?.hd } : null;
+  },
   async fetchSuggestions() {
     return (await kvGet<Suggestion[]>('srv.sugg', [])).slice().reverse();
   },

@@ -5,6 +5,7 @@ import { CHAPTERS } from '../chapters';
 import { whoWhere, type Entry, type GateGuest } from '../model';
 import { qrDataUrl } from '../pass';
 import GuestEdit from './GuestEdit';
+import { downloadPhoto, downloadPhotos } from './photos';
 
 const PAGE = 50;
 const chapterName = (id: string) => CHAPTERS.find((c) => c.id === id)?.name ?? id;
@@ -122,6 +123,17 @@ function Detail({ g, entries, onClose, onChanged }: { g: GateGuest; entries: Ent
       </table>
       {qr && <img src={qr} alt={g.code} width={160} height={160} style={{ display: 'block', margin: '10px auto' }} />}
       {msg && <p className="alert warn">{msg}</p>}
+      <button
+        className="btn gold block"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          setMsg(await downloadPhoto(g).catch(() => 'Could not download the photo. Check the internet.'));
+          setBusy(false);
+        }}
+      >
+        Download photo
+      </button>
       <div className="seg">
         <button disabled={busy} onClick={() => setEditing(true)}>Edit</button>
         {backend!.mode === 'supabase' && <button disabled={busy} onClick={resend}>{busy ? 'Please wait…' : 'Resend WhatsApp'}</button>}
@@ -142,6 +154,9 @@ export default function Guests() {
   const [limit, setLimit] = useState(PAGE);
   const [open, setOpen] = useState<GateGuest | null>(null);
   const [log, setLog] = useState<Log>(new Map());
+  const [picked, setPicked] = useState<Set<string> | null>(null); // null = not selecting
+  const [photoMsg, setPhotoMsg] = useState('');
+  const [photoBusy, setPhotoBusy] = useState(false);
 
   const load = () => {
     setErr('');
@@ -171,6 +186,19 @@ export default function Guests() {
   };
   if (open) return <Detail key={open.id} g={open} entries={log.get(open.id) ?? []} onClose={() => setOpen(null)} onChanged={changed} />;
   const people = rows.filter((g) => g.attending).reduce((n, g) => n + g.adults + g.kids, 0);
+  // only what is still visible under the current filters is downloaded
+  const chosen = picked ? rows.filter((g) => picked.has(g.id)) : [];
+  const toggle = (id: string) =>
+    setPicked((old) => {
+      const next = new Set(old);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  async function zip() {
+    setPhotoBusy(true);
+    setPhotoMsg(await downloadPhotos(chosen, setPhotoMsg).catch(() => 'Could not make the ZIP. Select fewer guests and try again.'));
+    setPhotoBusy(false);
+  }
 
   return (
     <section className="card">
@@ -205,14 +233,31 @@ export default function Guests() {
       <div className="list-tools">
         <button className="link" onClick={load}>↻ Refresh</button>
         <button className="link" disabled={!rows.length} onClick={() => downloadCsv(rows, log)}>⤓ Download CSV ({rows.length})</button>
+        <button className="link" disabled={photoBusy} onClick={() => { setPicked(picked ? null : new Set()); setPhotoMsg(''); }}>{picked ? '✕ Cancel' : '☑ Select photos'}</button>
       </div>
+      {picked && (
+        <div className="select-bar">
+          <label className="check">
+            <input
+              type="checkbox"
+              disabled={photoBusy || !rows.length}
+              checked={rows.length > 0 && chosen.length === rows.length}
+              onChange={(e) => setPicked(new Set(e.target.checked ? rows.map((g) => g.id) : []))}
+            />
+            Select all {rows.length}
+          </label>
+          <button className="btn gold small" disabled={photoBusy || !chosen.length} onClick={zip}>{photoBusy ? 'Please wait…' : `Download ZIP (${chosen.length})`}</button>
+          {photoMsg && <p className="muted small">{photoMsg}</p>}
+        </div>
+      )}
       {err && <p className="error">{err}</p>}
       {!all && !err && <p className="muted">Loading…</p>}
       <ul className="list">
         {rows.slice(0, limit).map((g) => (
           <li key={g.id}>
-            <button onClick={() => setOpen(g)}>
+            <button aria-pressed={picked ? picked.has(g.id) : undefined} onClick={() => (picked ? toggle(g.id) : setOpen(g))}>
               <span className="person-row">
+                {picked && <input type="checkbox" checked={picked.has(g.id)} readOnly tabIndex={-1} />}
                 {g.thumb ? <img src={g.thumb} alt="" /> : <span className="avatar-s" />}
                 <span>
                   {g.fullName}

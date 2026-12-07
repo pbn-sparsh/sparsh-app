@@ -15,7 +15,7 @@ Without Supabase keys, `npm run dev` uses a **dev-only local backend** (this bro
 ## Connect Supabase
 
 1. Create a Supabase project. In the SQL editor run `supabase/migrations/0001_init.sql`.
-2. Also run `0002_whatsapp.sql`, `0003_staff_and_rate_limit.sql`, `0004_who_and_where.sql` and `0005_edit_delete.sql` (before deploying the app). Create the **first** super admin by hand (Authentication → Users, then the `insert into staff` line at the bottom of `0001_init.sql`). After that, add volunteers inside the app: `/admin` → **Volunteers** (name, email, temporary password, role). That tab uses the `manage-staff` function below.
+2. Also run `0002_whatsapp.sql`, `0003_staff_and_rate_limit.sql`, `0004_who_and_where.sql`, `0005_edit_delete.sql` and `0006_hq_photos.sql` (before deploying the app). Create the **first** super admin by hand (Authentication → Users, then the `insert into staff` line at the bottom of `0001_init.sql`). After that, add volunteers inside the app: `/admin` → **Volunteers** (name, email, temporary password, role). That tab uses the `manage-staff` function below.
 3. Copy `.env.example` to `.env.local` and fill `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (public anon key only; never the service_role key).
 4. In Netlify set the same two variables. The `_redirects` file makes `/admin` work.
 
@@ -46,6 +46,10 @@ Without Supabase keys, `npm run dev` uses a **dev-only local backend** (this bro
 
 - Open every gate phone with internet until it shows `✓ Synced`, before anyone uninstalls or clears it.
 - Download the CSV.
+
+## Member photos
+
+Super admin → Guests: open a guest → **Download photo**, or **Select photos** → **Download ZIP** (200 photos per ZIP). Registrations keep a 1600px copy in the private `photos` bucket; walk-ins, registrations made before `0006` and failed uploads only have 800px. Deleting a guest removes the photo. The cleanup SQL below does not: empty the bucket in Supabase → Storage before launch.
 
 ## Corrections
 

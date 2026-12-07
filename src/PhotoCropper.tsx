@@ -3,6 +3,7 @@ import { T } from './i18n';
 
 const VIEW = 260; // on-screen size of the square crop area (px)
 const OUT = 800;
+const HQ = 1600; // for the committee's download; never enlarged beyond what the camera gave
 
 function render(img: HTMLImageElement, x: number, y: number, scale: number, size: number, quality: number) {
   const c = document.createElement('canvas');
@@ -15,8 +16,8 @@ function render(img: HTMLImageElement, x: number, y: number, scale: number, size
   return c.toDataURL('image/jpeg', quality);
 }
 
-/** Drag to position, slider to zoom; returns a square photo and its thumbnail. */
-export default function PhotoCropper(props: { file: File; onDone: (photo: string, thumb: string) => void; onCancel: () => void; onError: () => void }) {
+/** Drag to position, slider to zoom; returns a square photo, its thumbnail and a high-quality copy. */
+export default function PhotoCropper(props: { file: File; onDone: (photo: string, thumb: string, hd: string) => void; onCancel: () => void; onError: () => void }) {
   const { file, onDone, onCancel, onError } = props;
   const [img, setImg] = useState<HTMLImageElement | null>(null);
   const [url, setUrl] = useState('');
@@ -83,7 +84,7 @@ export default function PhotoCropper(props: { file: File; onDone: (photo: string
         <input className="crop-zoom" type="range" min={1} max={4} step={0.01} value={zoom} aria-label="Zoom" onChange={(e) => changeZoom(Number(e.target.value))} />
         <div className="row">
           <button type="button" className="btn ghost" onClick={onCancel}>{T.cancel}</button>
-          <button type="button" className="btn gold" disabled={!img} onClick={() => onDone(render(img!, pos.x, pos.y, scale, OUT, 0.8), render(img!, pos.x, pos.y, scale, 160, 0.7))}>{T.cropUse}</button>
+          <button type="button" className="btn gold" disabled={!img} onClick={() => onDone(render(img!, pos.x, pos.y, scale, OUT, 0.8), render(img!, pos.x, pos.y, scale, 160, 0.7), render(img!, pos.x, pos.y, scale, Math.min(HQ, Math.max(OUT, Math.round(VIEW / scale))), 0.9))}>{T.cropUse}</button>
         </div>
       </div>
     </div>

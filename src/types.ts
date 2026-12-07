@@ -6,6 +6,7 @@ export interface FormData {
   company: string;
   photo: string; // compressed JPEG data URL (800px)
   thumb: string; // 160px JPEG data URL for gate lists
+  hd?: string; // up to 1600px JPEG data URL, uploaded as a file after registering
   attending: boolean | null;
   adults: number;
   kids: number;

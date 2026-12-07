@@ -36,6 +36,8 @@ export interface Backend {
   /** Sends this guest's WhatsApp message again, even if it was already sent. */
   resendWhatsApp(id: string): Promise<'sent' | 'failed' | 'skipped'>;
   fetchSuggestions(): Promise<Suggestion[]>;
+  /** The best photo stored for a guest; hq=false when only the 800px copy exists. */
+  fetchPhoto(id: string): Promise<{ blob: Blob; hq: boolean } | null>;
 
   // super admin only: desk volunteers
   listStaff(): Promise<StaffMember[]>;
