@@ -231,11 +231,15 @@ export default function Dashboard({ online }: { online: boolean }) {
       </section>
       {backend?.mode === 'supabase' && (
         <section className="card">
-          <div className="row-between">
-            <h2>WhatsApp</h2>
-            <button className="btn ghost small" disabled={waBusy || m.wa.sent === data.regs.length} onClick={retryWhatsApp}>{waBusy ? 'Sending…' : 'Send pending / retry failed'}</button>
-          </div>
+          <h2>WhatsApp</h2>
           <Bars rows={[{ label: 'Sent', a: m.wa.sent }, { label: 'Pending', a: m.wa.pending }, { label: 'Failed', a: m.wa.failed }]} max={Math.max(1, data.regs.length)} />
+          {m.wa.pending + m.wa.failed > 0 ? (
+            <button className="btn gold block" disabled={waBusy} onClick={retryWhatsApp}>
+              {waBusy ? <><span className="spin" />Sending…</> : `Send ${m.wa.pending + m.wa.failed} pending / failed`}
+            </button>
+          ) : (
+            <p className="muted small">All passes are sent.</p>
+          )}
           {waMsg && <p className="muted small">{waMsg}</p>}
           {data.regs.filter((r) => r.waStatus === 'failed').slice(0, 5).map((r) => (
             <p key={r.id} className="alert bad">{r.fullName}: {r.waError || 'unknown error'}</p>
