@@ -1,16 +1,16 @@
 import { useState } from 'react';
-import { AREAS } from './areas';
+import { areasOf } from './areas';
 import { T } from './i18n';
 
 const key = (s: string) => s.toLowerCase().replace(/\s+/g, '');
 
 /** Text box with a searchable list under it. Whatever is typed counts, so a missing area never blocks anyone. */
-export default function AreaPicker({ label, value, error, onChange }: { label: string; value: string; error?: string; onChange: (v: string) => void }) {
+export default function AreaPicker({ label, city, value, error, onChange }: { label: string; city?: string; value: string; error?: string; onChange: (v: string) => void }) {
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState(false); // on opening, show the whole list even when an area is already chosen
   const q = typed ? key(value) : '';
   // names that start with what was typed come first
-  const found = AREAS.filter((a) => key(a).includes(q)).sort((a, b) => Number(key(b).startsWith(q)) - Number(key(a).startsWith(q)));
+  const found = areasOf(city).filter((a) => key(a).includes(q)).sort((a, b) => Number(key(b).startsWith(q)) - Number(key(a).startsWith(q)));
   const pick = (a: string) => {
     onChange(a);
     setTyped(false);

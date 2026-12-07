@@ -3,6 +3,7 @@ import { backend, RateLimitError } from './backend';
 import { CHAPTERS } from './chapters';
 import { T } from './i18n';
 import { loadPass, passUrl, savePass } from './myPass';
+import { phoneDigits } from './phone';
 
 /** "Already registered? Get your Entry QR": the saved pass, or find it by number and chapter. */
 export default function FindPass() {
@@ -49,7 +50,7 @@ export default function FindPass() {
         <form onSubmit={find}>
           <label className="field">
             <span className="field-label">{T.whatsapp}</span>
-            <input value={phone} inputMode="numeric" autoComplete="tel" maxLength={16} onChange={(e) => setPhone(e.target.value)} />
+            <input value={phone} inputMode="numeric" autoComplete="tel" maxLength={16} onChange={(e) => setPhone(phoneDigits(e.target.value))} />
           </label>
           <label className="field">
             <span className="field-label">{T.chapter}</span>

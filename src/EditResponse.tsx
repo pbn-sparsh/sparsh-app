@@ -3,6 +3,7 @@ import { backend, EditClosedError, RateLimitError } from './backend';
 import { CHAPTERS } from './chapters';
 import { T } from './i18n';
 import type { FormData } from './types';
+import { phoneDigits } from './phone';
 
 // Last day to change a response is 26 December 2026 (India time). The server enforces the same moment.
 const EDIT_UNTIL = Date.parse('2026-12-27T00:00:00+05:30');
@@ -38,7 +39,7 @@ export default function EditResponse({ onFound, onBack }: { onFound: (f: FormDat
       <p className="muted">{T.editIntro}</p>
       <label className="field">
         <span className="field-label">{T.whatsapp}</span>
-        <input value={phone} inputMode="numeric" autoComplete="tel" maxLength={16} placeholder="9876543210" onChange={(e) => setPhone(e.target.value)} />
+        <input value={phone} inputMode="numeric" autoComplete="tel" maxLength={16} placeholder="9876543210" onChange={(e) => setPhone(phoneDigits(e.target.value))} />
       </label>
       <label className="field">
         <span className="field-label">{T.chapter}</span>

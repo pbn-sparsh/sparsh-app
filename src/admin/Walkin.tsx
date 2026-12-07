@@ -3,6 +3,7 @@ import { CHAPTERS } from '../chapters';
 import type { GateGuest } from '../model';
 import PhotoCropper from '../PhotoCropper';
 import type { Gate } from './useGate';
+import { phoneDigits } from '../phone';
 
 const PHONE = /^[6-9]\d{9}$/;
 
@@ -38,7 +39,7 @@ export default function Walkin({ gate }: { gate: Gate }) {
     <section className="card">
       <h2>Walk-in registration</h2>
       <label className="field"><span className="field-label">Full name *</span><input value={f.fullName} onChange={(e) => set({ fullName: e.target.value })} /></label>
-      <label className="field"><span className="field-label">WhatsApp number *</span><input inputMode="numeric" value={f.phone} onChange={(e) => set({ phone: e.target.value })} /></label>
+      <label className="field"><span className="field-label">WhatsApp number *</span><input inputMode="numeric" value={f.phone} onChange={(e) => set({ phone: phoneDigits(e.target.value) })} /></label>
       <label className="field"><span className="field-label">Chapter *</span>
         <select value={f.chapterId} onChange={(e) => set({ chapterId: e.target.value })}>
           <option value="">Select</option>

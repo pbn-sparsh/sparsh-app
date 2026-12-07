@@ -4,6 +4,7 @@ import { childCount, emptyDetails, type Details } from '../family';
 import FamilyStep from '../FamilyStep';
 import type { GateGuest, GuestPatch } from '../model';
 import AreaPicker from '../AreaPicker';
+import { phoneDigits } from '../phone';
 
 interface Props {
   g: GateGuest;
@@ -74,7 +75,7 @@ export default function GuestEdit({ g, contact, onCancel, onSave }: Props) {
       ) : (
         <label className="field"><span className="field-label">Full name</span><input value={f.fullName} onChange={(e) => set({ fullName: e.target.value })} /></label>
       )}
-      <label className="field"><span className="field-label">WhatsApp number</span><input inputMode="numeric" value={f.phone} onChange={(e) => set({ phone: e.target.value })} /></label>
+      <label className="field"><span className="field-label">WhatsApp number</span><input inputMode="numeric" value={f.phone} onChange={(e) => set({ phone: phoneDigits(e.target.value) })} /></label>
       <label className="field"><span className="field-label">Chapter</span>
         <select value={f.chapterId} onChange={(e) => set({ chapterId: e.target.value })}>
           {CHAPTERS.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -84,7 +85,7 @@ export default function GuestEdit({ g, contact, onCancel, onSave }: Props) {
       {contact ? (
         <>
           <label className="field"><span className="field-label">Home address</span><textarea value={address} maxLength={300} rows={3} onChange={(e) => setAddress(e.target.value)} /></label>
-          <AreaPicker label="Area" value={area} onChange={setArea} />
+          <AreaPicker label="Area" city={CHAPTERS.find((c) => c.id === f.chapterId)?.city} value={area} onChange={setArea} />
         </>
       ) : (
         <p className="muted small">Address and area could not be loaded, so they cannot be changed now.</p>

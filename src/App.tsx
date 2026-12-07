@@ -9,12 +9,14 @@ import FindPass from './FindPass';
 import { dropPass, passUrl, savePass } from './myPass';
 import { isInstalled, promptInstall } from './install';
 import AreaPicker from './AreaPicker';
+import { keepArea } from './areas';
 import PhotoCropper from './PhotoCropper';
 import { passBlob, savePassBlob } from './pass';
 import { backend, DuplicateError, DuplicatePersonError, EditClosedError, RateLimitError } from './backend';
 import { clearDraft, loadDraft, saveDraft } from './storage';
 import type { FormData, Registration } from './types';
 import { emptyForm } from './types';
+import { phoneDigits } from './phone';
 
 type Errors = Partial<Record<string, string>>;
 
@@ -289,7 +291,13 @@ export default function App() {
                   </Field>
                 </div>
                 <Field label={T.chapter + ' *'} error={errors.chapterId}>
-                  <select value={form.chapterId} onChange={(e) => set('chapterId', e.target.value)}>
+                  <select
+                    value={form.chapterId}
+                    onChange={(e) => {
+                      set('chapterId', e.target.value);
+                      set('area', keepArea(form.area ?? '', CHAPTERS.find((c) => c.id === e.target.value)?.city));
+                    }}
+                  >
                     <option value="">{T.chapterPick}</option>
                     {CHAPTERS.map((c) => (
                       <option key={c.id} value={c.id}>
@@ -331,14 +339,14 @@ export default function App() {
               <div>
                 {declined && <h2>{T.declineTitle}</h2>}
                 <Field label={T.whatsapp + ' *'} error={phoneTaken && !editing ? T.duplicate : errors.phone} hint={editing ? T.phoneLocked : T.whatsappHint}>
-                  <input value={form.phone} readOnly={editing} inputMode="numeric" autoComplete="tel" maxLength={16} placeholder="9876543210" onChange={(e) => set('phone', e.target.value)} />
+                  <input value={form.phone} readOnly={editing} inputMode="numeric" autoComplete="tel" maxLength={16} placeholder="9876543210" onChange={(e) => set('phone', phoneDigits(e.target.value))} />
                 </Field>
                 {!declined && (
                   <>
                     <Field label={T.address + ' *'} error={errors.address}>
                       <textarea value={form.address ?? ''} maxLength={300} autoComplete="street-address" rows={3} onChange={(e) => set('address', e.target.value)} />
                     </Field>
-                    <AreaPicker label={T.area + ' *'} value={form.area ?? ''} error={errors.area} onChange={(v) => set('area', v)} />
+                    <AreaPicker label={T.area + ' *'} city={chapter?.city} value={form.area ?? ''} error={errors.area} onChange={(v) => set('area', v)} />
                     <Field label={T.company}>
                       <input value={form.company} maxLength={120} autoComplete="organization" onChange={(e) => set('company', e.target.value)} />
                     </Field>
