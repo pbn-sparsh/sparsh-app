@@ -81,24 +81,35 @@ export function search(s: GateState, q: string): GateGuest[] {
     .slice(0, 20);
 }
 
-export async function admit(s: GateState, guest: GateGuest, adultsIn: number, kidsIn: number): Promise<GateState> {
-  const done = admittedFor(s, guest.id);
-  const override = done.adults + adultsIn > guest.adults || done.kids + kidsIn > guest.kids;
-  const seq = s.seq + 1;
-  const entry: Entry = {
-    id: crypto.randomUUID(),
-    regId: guest.id,
-    code: guest.code,
-    adultsIn,
-    kidsIn,
-    deviceId: s.deviceId,
-    deviceSeq: seq,
-    scannedAt: new Date().toISOString(),
-    override,
-  };
-  const outbox = [...s.outbox, entry];
-  await Promise.all([kvSet('gate.outbox', outbox), kvSet('gate.seq', seq)]);
-  return { ...s, outbox, seq };
+/**
+ * Every change goes through commit: it is applied to the latest state (never to an old copy) and saved.
+ * A scan made while a slow upload is running must not be overwritten when that upload finishes.
+ */
+export type Commit = (change: (cur: GateState) => Partial<GateState>) => Promise<void>;
+export type Get = () => GateState;
+
+export function save(patch: Partial<GateState>) {
+  return Promise.all(Object.entries(patch).map(([k, v]) => kvSet('gate.' + k, v))).then(() => {});
+}
+
+export function admit(commit: Commit, guest: GateGuest, adultsIn: number, kidsIn: number): Promise<void> {
+  return commit((s) => {
+    const done = admittedFor(s, guest.id);
+    const override = done.adults + adultsIn > guest.adults || done.kids + kidsIn > guest.kids;
+    const seq = s.seq + 1;
+    const entry: Entry = {
+      id: crypto.randomUUID(),
+      regId: guest.id,
+      code: guest.code,
+      adultsIn,
+      kidsIn,
+      deviceId: s.deviceId,
+      deviceSeq: seq,
+      scannedAt: new Date().toISOString(),
+      override,
+    };
+    return { outbox: [...s.outbox, entry], seq };
+  });
 }
 
 export interface WalkinInput {
@@ -115,11 +126,13 @@ export interface WalkinInput {
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
-export async function addWalkin(s: GateState, w: WalkinInput): Promise<{ state: GateState; guest: GateGuest }> {
+const slim = ({ photo: _p, email: _e, ...rest }: Registration): GateGuest => (void _p, void _e, rest);
+
+export async function addWalkin(commit: Commit, get: Get, w: WalkinInput): Promise<GateGuest> {
   // Code carries the device id so two gates can never create the same code.
   const b = new Uint8Array(6);
   crypto.getRandomValues(b);
-  const tag = s.deviceId.replace('dev-', '').slice(0, 3).toUpperCase();
+  const tag = get().deviceId.replace('dev-', '').slice(0, 3).toUpperCase();
   const code = `SP27-W${tag}-` + Array.from(b, (x) => CODE_CHARS[x % CODE_CHARS.length]).join('');
   const reg: Registration = {
     ...w,
@@ -131,64 +144,82 @@ export async function addWalkin(s: GateState, w: WalkinInput): Promise<{ state: 
     createdAt: new Date().toISOString(),
     source: 'walkin',
   };
-  const walkins = [...s.walkins, reg];
-  await kvSet('gate.walkins', walkins);
-  const { photo: _p, email: _e, ...guest } = reg;
-  void _p;
-  void _e;
-  return { state: { ...s, walkins }, guest };
+  await commit((s) => ({ walkins: [...s.walkins, reg] }));
+  return slim(reg);
 }
 
-/** Download the guest list and all entries (needs a decent connection; do it before the event). */
-export async function refreshList(s: GateState): Promise<GateState> {
+/** Download the whole guest list (first time, or the Refresh button). */
+export async function downloadList(commit: Commit, get: Get): Promise<void> {
+  const before = new Set(get().guests.map((g) => g.id));
+  const fetched = await need().fetchGuestList();
+  const ids = new Set(fetched.map((g) => g.id));
+  await commit((s) => ({
+    // keep anything added on this phone while the download was running
+    guests: [...fetched, ...s.guests.filter((g) => !ids.has(g.id) && !before.has(g.id))],
+    listUpdatedAt: new Date().toISOString(),
+  }));
+}
+
+/** Light update: ask for the ids only, then download just the guests this phone does not have. */
+export async function updateList(commit: Commit, get: Get): Promise<void> {
+  if (!get().guests.length) return downloadList(commit, get);
   const b = need();
-  const [guests, serverEntries] = await Promise.all([b.fetchGuestList(), b.fetchEntries()]);
-  const listUpdatedAt = new Date().toISOString();
-  await Promise.all([kvSet('gate.guests', guests), kvSet('gate.serverEntries', serverEntries), kvSet('gate.listUpdatedAt', listUpdatedAt)]);
-  return { ...s, guests, serverEntries, listUpdatedAt };
+  const before = new Set(get().guests.map((g) => g.id));
+  const ids = new Set(await b.fetchGuestIds());
+  const added = await b.fetchGuestsByIds([...ids].filter((id) => !before.has(id)));
+  await commit((s) => {
+    const have = new Set(s.guests.map((g) => g.id));
+    return {
+      guests: [...s.guests.filter((g) => ids.has(g.id) || !before.has(g.id)), ...added.filter((g) => !have.has(g.id))],
+      listUpdatedAt: new Date().toISOString(),
+    };
+  });
 }
 
 /** Upload what this phone holds. Safe to call any time; failures leave everything in place. */
-export async function syncNow(s: GateState): Promise<{ state: GateState; ok: boolean }> {
+export async function syncNow(commit: Commit, get: Get): Promise<boolean> {
   const b = need();
-  let state = s;
   try {
     // 1. tiny heartbeat first: it can get through even when big uploads cannot
-    const status: DeviceStatus = { id: s.deviceId, name: s.deviceName || s.deviceId, lastSeen: '', seq: s.seq, pending: pendingCount(s) };
+    const first = get();
+    const status: DeviceStatus = { id: first.deviceId, name: first.deviceName || first.deviceId, lastSeen: '', seq: first.seq, pending: pendingCount(first) };
     await b.heartbeat(status);
     // 2. walk-ins before their entries (entries reference them)
-    if (s.walkins.length) {
-      await b.pushWalkins(s.walkins);
-      state = { ...state, walkins: [] };
-      await kvSet('gate.walkins', []);
-      // keep them visible in the guest list
-      const ids = new Set(state.guests.map((g) => g.id));
-      const extra = s.walkins.filter((w) => !ids.has(w.id)).map(({ photo: _p, email: _e, ...rest }) => (void _p, void _e, rest));
-      state = { ...state, guests: [...state.guests, ...extra] };
-      await kvSet('gate.guests', state.guests);
+    const walkins = get().walkins;
+    if (walkins.length) {
+      await b.pushWalkins(walkins);
+      const sent = new Set(walkins.map((w) => w.id));
+      await commit((s) => {
+        const have = new Set(s.guests.map((g) => g.id));
+        return {
+          walkins: s.walkins.filter((w) => !sent.has(w.id)),
+          // keep them visible in the guest list
+          guests: [...s.guests, ...walkins.filter((w) => !have.has(w.id)).map(slim)],
+        };
+      });
     }
     // 3. scans, in small batches
-    let outbox = state.outbox;
-    while (outbox.length) {
-      const batch = outbox.slice(0, 50);
+    for (;;) {
+      // a walk-in added during this run is not uploaded yet, so its scan waits for the next run
+      const waiting = new Set(get().walkins.map((w) => w.id));
+      const batch = get().outbox.filter((e) => !waiting.has(e.regId)).slice(0, 50);
+      if (!batch.length) break;
       await b.pushEntries(batch);
-      outbox = outbox.slice(batch.length);
-      state = { ...state, serverEntries: [...state.serverEntries, ...batch], outbox };
-      await Promise.all([kvSet('gate.outbox', outbox), kvSet('gate.serverEntries', state.serverEntries)]);
+      const sent = new Set(batch.map((e) => e.id));
+      await commit((s) => ({ outbox: s.outbox.filter((e) => !sent.has(e.id)), serverEntries: [...s.serverEntries, ...batch] }));
     }
     // 4. pick up other gates' scans so "already admitted" stays accurate
     try {
       const serverEntries = await b.fetchEntries();
-      state = { ...state, serverEntries };
-      await kvSet('gate.serverEntries', serverEntries);
+      await commit(() => ({ serverEntries }));
     } catch {
       /* optional */
     }
-    await b.heartbeat({ ...status, pending: 0 });
-    const lastSyncAt = new Date().toISOString();
-    await kvSet('gate.lastSyncAt', lastSyncAt);
-    return { state: { ...state, lastSyncAt }, ok: true };
+    const now = get();
+    await b.heartbeat({ ...status, seq: now.seq, pending: pendingCount(now) });
+    await commit(() => ({ lastSyncAt: new Date().toISOString() }));
+    return true;
   } catch {
-    return { state, ok: false };
+    return false;
   }
 }

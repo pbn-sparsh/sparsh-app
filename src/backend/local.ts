@@ -46,6 +46,12 @@ export const localBackend: Backend = {
   async fetchGuestList() {
     return (await kvGet<Registration[]>('srv.regs', [])).map(strip);
   },
+  async fetchGuestIds() {
+    return (await kvGet<Registration[]>('srv.regs', [])).map((r) => r.id);
+  },
+  async fetchGuestsByIds(ids) {
+    return (await kvGet<Registration[]>('srv.regs', [])).filter((r) => ids.includes(r.id)).map(strip);
+  },
   async fetchEntries() {
     return kvGet<Entry[]>('srv.entries', []);
   },

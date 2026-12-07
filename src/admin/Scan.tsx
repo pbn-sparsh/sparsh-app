@@ -133,16 +133,32 @@ export default function Scan({ gate }: { gate: Gate }) {
   const stateRef = useRef(gate.state);
   stateRef.current = gate.state;
 
-  const onCode = useRef((raw: string) => {
+  const [checking, setChecking] = useState(false);
+  const gateRef = useRef(gate);
+  gateRef.current = gate;
+  const asked = useRef({ code: '', at: 0 });
+
+  const open = (g: GateGuest) => {
+    setNotFound('');
+    setGuest(g);
+    setCamOn(false);
+    navigator.vibrate?.(60);
+  };
+  const onCode = useRef(async (raw: string) => {
     const g = stateRef.current && findByCode(stateRef.current, raw);
-    if (g) {
-      setNotFound('');
-      setGuest(g);
-      setCamOn(false);
-      navigator.vibrate?.(60);
-    } else {
-      setNotFound(raw.slice(0, 40));
-    }
+    if (g) return open(g);
+    // Not on this phone: the guest may have registered after the last download, so ask the server once.
+    const code = raw.trim();
+    if (asked.current.code === code && Date.now() - asked.current.at < 15000) return;
+    asked.current = { code, at: Date.now() };
+    setNotFound('');
+    setChecking(true);
+    // give up after 6 s so a weak network never holds the gate
+    await Promise.race([gateRef.current.updateList(), new Promise((r) => setTimeout(r, 6000))]);
+    setChecking(false);
+    const now = stateRef.current && findByCode(stateRef.current, raw);
+    if (now) open(now);
+    else setNotFound(raw.slice(0, 40));
   }).current;
 
   const results = gate.state ? search(gate.state, q) : [];
@@ -162,7 +178,8 @@ export default function Scan({ gate }: { gate: Gate }) {
       ) : (
         <section className="card slim">
           {camOn ? <Camera onCode={onCode} /> : <button className="btn ghost block" onClick={() => setCamOn(true)}>Open camera</button>}
-          {notFound && <p className="alert bad">Not found on this phone: {notFound}</p>}
+          {checking && <p className="alert warn">Checking the latest list…</p>}
+          {notFound && <p className="alert bad">Not found: {notFound}{gate.online ? '' : ' (phone is offline, list may be old)'}</p>}
           <label className="field">
             <span className="field-label">Search by name, phone or code</span>
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Type at least 2 letters" />

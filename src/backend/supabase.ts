@@ -123,6 +123,18 @@ export const supabaseBackend: Backend = {
   async fetchGuestList() {
     return (await fetchAll('registrations', GUEST_COLS)).map(toGuest);
   },
+  async fetchGuestIds() {
+    return (await fetchAll('registrations', 'id')).map((r) => r.id as string);
+  },
+  async fetchGuestsByIds(ids) {
+    const out: GateGuest[] = [];
+    for (let i = 0; i < ids.length; i += 100) {
+      const { data, error } = await sb().from('registrations').select(GUEST_COLS).in('id', ids.slice(i, i + 100));
+      if (error) throw error;
+      out.push(...(data ?? []).map(toGuest));
+    }
+    return out;
+  },
   async fetchEntries() {
     return (await fetchAll('entries', '*')).map(toEntry);
   },
@@ -198,7 +210,7 @@ export const supabaseBackend: Backend = {
     if (error) throw error;
     return { photo: data.photo ?? '', email: data.email ?? '' };
   },
-  async fetchAllRegistrations() {
-    return (await fetchAll('registrations', GUEST_COLS)).map(toGuest);
+  async fetchAllRegistrations(thumbs = true) {
+    return (await fetchAll('registrations', thumbs ? GUEST_COLS : GUEST_COLS.replace('thumb,', ''))).map(toGuest);
   },
 };

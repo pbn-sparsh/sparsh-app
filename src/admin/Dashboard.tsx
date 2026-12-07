@@ -60,7 +60,7 @@ export default function Dashboard({ online }: { online: boolean }) {
   const load = useCallback(async () => {
     if (!backend) return;
     try {
-      const [regs, entries, devices] = await Promise.all([backend.fetchAllRegistrations(), backend.fetchEntries(), backend.fetchDevices()]);
+      const [regs, entries, devices] = await Promise.all([backend.fetchAllRegistrations(false), backend.fetchEntries(), backend.fetchDevices()]);
       setData({ regs, entries, devices, at: new Date() });
       setErr('');
     } catch {
@@ -146,7 +146,9 @@ export default function Dashboard({ online }: { online: boolean }) {
   const health = data.devices.map((d) => {
     const missing = Math.max(0, d.seq - (received.get(d.id) ?? 0));
     const ageMin = Math.round((Date.now() - new Date(d.lastSeen).getTime()) / 60000);
-    return { ...d, missing, ageMin, bad: missing > 0 || d.pending > 0 || ageMin > 10 };
+    const stuck = missing || d.pending;
+    // "pending" only when scans are really waiting; a device that has just gone quiet is "Silent"
+    return { ...d, ageMin, bad: stuck > 0 || ageMin > 10, status: stuck > 0 ? `${stuck} pending` : ageMin > 10 ? 'Silent' : 'OK' };
   });
   const incomplete = health.filter((h) => h.bad);
 
@@ -154,7 +156,7 @@ export default function Dashboard({ online }: { online: boolean }) {
     <>
       {incomplete.length > 0 && (
         <p className="alert warn">
-          Data may be incomplete: {incomplete.map((h) => `${h.name} (${h.missing || h.pending} pending, last heard ${h.ageMin} min ago)`).join('; ')}
+          Data may be incomplete: {incomplete.map((h) => `${h.name} (${h.status}, last heard ${h.ageMin} min ago)`).join('; ')}
         </p>
       )}
       <section className="card">
@@ -210,7 +212,7 @@ export default function Dashboard({ online }: { online: boolean }) {
             {health.map((h) => (
               <li key={h.id}>
                 <span><b>{h.name}</b><small>{h.seq} scans · last heard {h.ageMin} min ago</small></span>
-                <span className={'pill ' + (h.bad ? 'bad' : 'ok')}>{h.bad ? `${h.missing || h.pending} pending` : 'OK'}</span>
+                <span className={'pill ' + (h.bad ? 'bad' : 'ok')}>{h.status}</span>
               </li>
             ))}
           </ul>

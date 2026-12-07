@@ -12,6 +12,9 @@ export interface Backend {
   signOut(): Promise<void>;
 
   fetchGuestList(): Promise<GateGuest[]>;
+  /** Ids of all registrations (tiny), and the rows for some of them: used to update the cached list cheaply. */
+  fetchGuestIds(): Promise<string[]>;
+  fetchGuestsByIds(ids: string[]): Promise<GateGuest[]>;
   fetchEntries(): Promise<Entry[]>;
   /** Idempotent: entries with a known id are ignored. */
   pushEntries(entries: Entry[]): Promise<void>;
@@ -20,7 +23,8 @@ export interface Backend {
 
   // super admin only
   fetchDevices(): Promise<DeviceStatus[]>;
-  fetchAllRegistrations(): Promise<GateGuest[]>;
+  /** thumbs=false leaves the pictures out (the dashboard reloads often and does not show them). */
+  fetchAllRegistrations(thumbs?: boolean): Promise<GateGuest[]>;
   /** Full-size photo and email of one guest (not part of the cached gate list). */
   fetchGuestDetail(id: string): Promise<{ photo: string; email: string }>;
   /** Asks the server to (re)send WhatsApp messages that are pending or failed. */

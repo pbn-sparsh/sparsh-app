@@ -20,22 +20,46 @@ export function useGate() {
     gate.loadState().then(put);
   }, [put]);
 
+  const get = useCallback(() => ref.current!, []);
+  const commit = useCallback<gate.Commit>(
+    (change) => {
+      const patch = change(ref.current!);
+      put({ ...ref.current!, ...patch });
+      return gate.save(patch);
+    },
+    [put]
+  );
+
   const sync = useCallback(async () => {
     if (busy.current || !ref.current) return;
     busy.current = true;
     setSyncing(true);
-    const { state: next, ok } = await gate.syncNow(ref.current);
-    put(next);
+    const ok = await gate.syncNow(commit, get);
     setLastFailAt(ok ? null : Date.now());
     busy.current = false;
     setSyncing(false);
-  }, [put]);
+  }, [commit, get]);
+
+  // one list download at a time; callers that arrive meanwhile wait for the same one
+  const listJob = useRef<Promise<boolean> | null>(null);
+  const loadList = useCallback(
+    (full: boolean) => {
+      listJob.current ??= (full ? gate.downloadList : gate.updateList)(commit, get)
+        .then(() => true, () => false)
+        .finally(() => (listJob.current = null));
+      return listJob.current;
+    },
+    [commit, get]
+  );
+  /** Fetches guests registered since the last download. False when it could not reach the server. */
+  const updateList = useCallback(async () => !!ref.current && navigator.onLine && loadList(false), [loadList]);
 
   // auto-sync: when the network returns, every 20 s, and on startup
   useEffect(() => {
     const up = () => {
       setOnline(true);
       sync();
+      updateList();
     };
     const down = () => setOnline(false);
     window.addEventListener('online', up);
@@ -47,37 +71,42 @@ export function useGate() {
       window.removeEventListener('offline', down);
       clearInterval(t);
     };
-  }, [sync]);
+  }, [sync, updateList]);
+
+  // guest list: downloaded by itself when the desk opens, then updated every 5 minutes
+  const loaded = !!state;
+  useEffect(() => {
+    if (!loaded) return;
+    updateList();
+    const t = setInterval(updateList, 5 * 60 * 1000);
+    return () => clearInterval(t);
+  }, [loaded, updateList]);
 
   const refreshList = useCallback(async () => {
     if (!ref.current) return;
     setError('');
-    try {
-      put(await gate.refreshList(ref.current));
-    } catch {
-      setError('Could not download the guest list. Try again on a better connection.');
-    }
-  }, [put]);
+    if (!(await loadList(true))) setError('Could not download the guest list. Try again on a better connection.');
+    sync();
+  }, [loadList, sync]);
 
   const admit = useCallback(
     async (g: Parameters<typeof gate.admit>[1], a: number, k: number) => {
       if (!ref.current) return;
-      put(await gate.admit(ref.current, g, a, k));
+      await gate.admit(commit, g, a, k);
       if (navigator.onLine) sync();
     },
-    [put, sync]
+    [commit, sync]
   );
 
   const addWalkin = useCallback(
     async (w: gate.WalkinInput) => {
       if (!ref.current) throw new Error('not ready');
-      const { state: s2, guest } = await gate.addWalkin(ref.current, w);
-      put(s2);
-      put(await gate.admit(s2, guest, w.adults, w.kids));
+      const guest = await gate.addWalkin(commit, get, w);
+      await gate.admit(commit, guest, w.adults, w.kids);
       if (navigator.onLine) sync();
       return guest;
     },
-    [put, sync]
+    [commit, get, sync]
   );
 
   const rename = useCallback(
@@ -90,7 +119,7 @@ export function useGate() {
 
   const pending = state ? gate.pendingCount(state) : 0;
   const stale = pending > 0 && lastFailAt !== null && Date.now() - lastFailAt > 0 && !online;
-  return { state, online, syncing, pending, stale, error, sync, refreshList, admit, addWalkin, rename };
+  return { state, online, syncing, pending, stale, error, sync, refreshList, updateList, admit, addWalkin, rename };
 }
 
 export type Gate = ReturnType<typeof useGate>;
