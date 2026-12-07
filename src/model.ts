@@ -10,7 +10,7 @@ export type GateGuest = Pick<
 export type GuestStamp = { id: string; updatedAt: string | null };
 
 /** What a super admin can correct. */
-export type GuestPatch = Pick<GateGuest, 'fullName' | 'phone' | 'chapterId' | 'company' | 'attending' | 'adults' | 'kids' | 'jain' | 'special'> & Pick<Registration, 'details'> & { email?: string; address?: string };
+export type GuestPatch = Pick<GateGuest, 'fullName' | 'phone' | 'chapterId' | 'company' | 'attending' | 'adults' | 'kids' | 'jain' | 'special'> & Pick<Registration, 'details'> & { address?: string; area?: string };
 
 /** One admit action at a gate. id makes retries idempotent. */
 export interface Entry {

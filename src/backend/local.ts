@@ -12,7 +12,7 @@ const makeCode = () => {
   return 'SP27-' + Array.from(b, (x) => CODE_CHARS[x % CODE_CHARS.length]).join('');
 };
 const strip = (r: Registration): GateGuest => {
-  const { photo: _p, email: _e, address: _a, hd: _h, ...rest } = r;
+  const { photo: _p, email: _e, address: _a, area: _ar, hd: _h, ...rest } = r;
   void _p;
   void _e;
   void _a;
@@ -149,11 +149,11 @@ export const localBackend: Backend = {
   },
   async fetchGuestDetail(id) {
     const r = (await kvGet<Registration[]>('srv.regs', [])).find((x) => x.id === id);
-    return { photo: r?.photo ?? '', email: r?.email ?? '', address: r?.address ?? '' };
+    return { photo: r?.photo ?? '', address: r?.address ?? '', area: r?.area ?? '' };
   },
   async fetchContacts() {
     const all = await kvGet<Registration[]>('srv.regs', []);
-    return Object.fromEntries(all.map((r) => [r.id, { email: r.email, address: r.address ?? '' }]));
+    return Object.fromEntries(all.map((r) => [r.id, { address: r.address ?? '', area: r.area ?? '' }]));
   },
   async fetchAllRegistrations() {
     return (await kvGet<Registration[]>('srv.regs', [])).map(strip);

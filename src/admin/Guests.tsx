@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { backend } from '../backend';
 import { DuplicateError } from '../backend/types';
+import { AREAS } from '../areas';
 import { CHAPTERS } from '../chapters';
 import { AGE_BANDS, childList, companionLabel } from '../family';
 import { whoWhere, type Entry, type GateGuest } from '../model';
@@ -17,22 +18,26 @@ type Att = 'all' | 'yes' | 'no';
 type Wa = 'all' | 'sent' | 'failed' | 'pending';
 const waOf = (g: GateGuest): Wa => (g.waStatus === 'sent' ? 'sent' : g.waStatus === 'failed' ? 'failed' : 'pending');
 
+// "vesu" and "Vesu " are one area in the filter
+const areaKey = (a = '') => a.trim().toLowerCase();
+const NO_AREA = '-';
+
 function csvCell(v: string | number) {
   const s = String(v);
   return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
 }
 type Log = Map<string, Entry[]>;
-type Contacts = Record<string, { email: string; address: string }>;
+type Contacts = Record<string, { address: string; area: string }>;
 const logLine = (e: Entry) => `${when(e.scannedAt)} · ${e.adultsIn}+${e.kidsIn} · ${whoWhere(e)}${e.override ? ' · extra' : ''}`;
 
 function downloadCsv(rows: GateGuest[], log: Log, contacts: Contacts) {
-  const head = ['Code', 'Name', 'Phone', 'Chapter', 'City', 'Company', 'Attending', 'Adults', 'Kids', 'No onion-garlic', 'Regular', 'Special', 'Source', 'Registered at', 'WhatsApp', 'WhatsApp error', 'Adults in', 'Kids in', 'Entry log', 'Email', 'Home address', 'Coming with', ...AGE_BANDS.flatMap((a) => [`Son ${a}`, `Daughter ${a}`])];
+  const head = ['Code', 'Name', 'Phone', 'Chapter', 'City', 'Company', 'Attending', 'Adults', 'Kids', 'No onion-garlic', 'Regular', 'Special', 'Source', 'Registered at', 'WhatsApp', 'WhatsApp error', 'Adults in', 'Kids in', 'Entry log', 'Home address', 'Area', 'Coming with', ...AGE_BANDS.flatMap((a) => [`Son ${a}`, `Daughter ${a}`])];
   const lines = rows.map((g) => [
     g.code, g.fullName, g.phone, chapterName(g.chapterId), cityOf(g.chapterId), g.company, g.attending ? 'Yes' : 'No', g.adults, g.kids, g.jain,
     g.adults + g.kids - g.jain, g.special, g.source, g.createdAt, g.waStatus ?? 'pending', g.waError ?? '',
     (log.get(g.id) ?? []).reduce((n, e) => n + e.adultsIn, 0), (log.get(g.id) ?? []).reduce((n, e) => n + e.kidsIn, 0),
     (log.get(g.id) ?? []).map(logLine).join('; '),
-    contacts[g.id]?.email ?? '', contacts[g.id]?.address ?? '', companionLabel(g.details?.companion ?? ''),
+    contacts[g.id]?.address ?? '', contacts[g.id]?.area ?? '', companionLabel(g.details?.companion ?? ''),
     ...(g.details?.children ?? Array(8).fill('')),
   ].map(csvCell).join(','));
   // BOM so Excel reads Gujarati names correctly. Some phone apps ignore it, so our own dashes and dots go as plain ones.
@@ -45,7 +50,7 @@ function downloadCsv(rows: GateGuest[], log: Log, contacts: Contacts) {
   URL.revokeObjectURL(a.href);
 }
 
-function Detail({ g, entries, onClose, onChanged }: { g: GateGuest; entries: Entry[]; onClose: () => void; onChanged: (next: GateGuest | null) => void }) {
+function Detail({ g, entries, onClose, onChanged }: { g: GateGuest; entries: Entry[]; onClose: () => void; onChanged: (next: GateGuest | null, area?: string) => void }) {
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
@@ -78,10 +83,10 @@ function Detail({ g, entries, onClose, onChanged }: { g: GateGuest; entries: Ent
     }
   }
 
-  const [more, setMore] = useState<{ photo: string; email: string; address: string; failed?: boolean } | null>(null);
+  const [more, setMore] = useState<{ photo: string; address: string; area: string; failed?: boolean } | null>(null);
   const [qr, setQr] = useState('');
   useEffect(() => {
-    backend!.fetchGuestDetail(g.id).then(setMore, () => setMore({ photo: '', email: '', address: '', failed: true }));
+    backend!.fetchGuestDetail(g.id).then(setMore, () => setMore({ photo: '', address: '', area: '', failed: true }));
     qrDataUrl(g.code, 240).then(setQr);
   }, [g.id, g.code]);
   const photo = more?.photo || g.thumb;
@@ -98,12 +103,12 @@ function Detail({ g, entries, onClose, onChanged }: { g: GateGuest; entries: Ent
             return x instanceof DuplicateError ? 'Another registration already uses this number.' : 'Could not save. Check the internet and try again.';
           }
           setEditing(false);
-          setMore((m) => m && { ...m, email: patch.email ?? m.email, address: patch.address ?? m.address });
+          setMore((m) => m && { ...m, address: patch.address ?? m.address, area: patch.area ?? m.area });
           setMsg('Saved. The QR stays the same, so there is no need to resend WhatsApp.');
-          const { email: _e, address: _a, ...rest } = patch; // not part of the cached list
-          void _e;
+          const { address: _a, area: _ar, ...rest } = patch; // not part of the cached list
           void _a;
-          onChanged({ ...g, ...rest, details: patch.details ?? g.details });
+          void _ar;
+          onChanged({ ...g, ...rest, details: patch.details ?? g.details }, patch.area);
           return '';
         }}
       />
@@ -120,8 +125,8 @@ function Detail({ g, entries, onClose, onChanged }: { g: GateGuest; entries: Ent
       <table className="kv">
         <tbody>
           <tr><td>Phone</td><td>{g.phone}</td></tr>
-          <tr><td>Email</td><td>{more ? more.email || '—' : '…'}</td></tr>
           <tr><td>Address</td><td>{more ? more.address || '—' : '…'}</td></tr>
+          <tr><td>Area</td><td>{more ? more.area || '—' : '…'}</td></tr>
           <tr><td>City</td><td>{cityOf(g.chapterId)}</td></tr>
           <tr><td>Attending</td><td>{g.attending ? `Yes · ${g.adults} adults, ${g.kids} kids` : 'No (declined)'}</td></tr>
           {g.attending && <tr><td>Food</td><td>{g.jain} No onion-garlic · {g.adults + g.kids - g.jain} Regular</td></tr>}
@@ -162,6 +167,8 @@ export default function Guests() {
   const [err, setErr] = useState('');
   const [q, setQ] = useState('');
   const [chapter, setChapter] = useState('');
+  const [area, setArea] = useState('');
+  const [areas, setAreas] = useState<Record<string, string> | null>(null); // guest id -> area; null until loaded
   const [att, setAtt] = useState<Att>('all');
   const [wa, setWa] = useState<Wa>('all');
   const [limit, setLimit] = useState(PAGE);
@@ -180,21 +187,41 @@ export default function Guests() {
       setLog(m);
     }, () => setErr('Could not load the entry records.'));
     backend!.fetchAllRegistrations().then((r) => setAll(r.sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))), () => setErr('Could not load the list (needs internet).'));
+    // the area is kept with the address, apart from the list
+    backend!.fetchContacts().then(
+      (c) => setAreas(Object.fromEntries(Object.entries(c).map(([id, x]) => [id, x.area]))),
+      () => setErr('Could not load the areas.'),
+    );
   };
   useEffect(load, []);
+
+  // only areas that guests really have, with how many registrations each
+  const areaOptions = useMemo(() => {
+    const found = new Map<string, { name: string; n: number }>();
+    for (const g of all ?? []) {
+      const name = areas?.[g.id]?.trim() ?? '';
+      const k = areaKey(name) || NO_AREA;
+      const x = found.get(k) ?? { name: AREAS.find((a) => areaKey(a) === k) ?? (name || 'No area'), n: 0 };
+      x.n++;
+      found.set(k, x);
+    }
+    return [...found].sort(([a, x], [b, y]) => Number(a === NO_AREA) - Number(b === NO_AREA) || x.name.localeCompare(y.name));
+  }, [all, areas]);
 
   const rows = useMemo(() => {
     const t = q.trim().toLowerCase();
     return (all ?? []).filter(
       (g) =>
         (!chapter || g.chapterId === chapter) &&
+        (!area || (areaKey(areas?.[g.id]) || NO_AREA) === area) &&
         (att === 'all' || (att === 'yes') === g.attending) &&
         (wa === 'all' || waOf(g) === wa) &&
         (!t || g.fullName.toLowerCase().includes(t) || g.phone.includes(t) || g.code.toLowerCase().includes(t) || g.company.toLowerCase().includes(t)),
     );
-  }, [all, q, chapter, att, wa]);
+  }, [all, q, chapter, area, areas, att, wa]);
 
-  const changed = (next: GateGuest | null) => {
+  const changed = (next: GateGuest | null, newArea?: string) => {
+    if (next && newArea !== undefined) setAreas((m) => m && { ...m, [next.id]: newArea });
     setAll((list) => (list ?? []).flatMap((x) => (x.id !== open!.id ? [x] : next ? [next] : [])));
     setOpen(next);
   };
@@ -217,7 +244,7 @@ export default function Guests() {
       // stays disabled for a moment: the file can take a second to show up, and a second tap would save it twice
       setTimeout(() => setCsv(''), 2500);
     } catch {
-      setErr('Could not load emails and addresses (needs internet).');
+      setErr('Could not load addresses (needs internet).');
       setCsv('');
     }
   }
@@ -236,6 +263,13 @@ export default function Guests() {
         <select value={chapter} onChange={(e) => { setChapter(e.target.value); setLimit(PAGE); }}>
           <option value="">All chapters</option>
           {CHAPTERS.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </select>
+      </label>
+      <label className="field">
+        <span className="field-label">Area</span>
+        <select value={area} disabled={!areas} onChange={(e) => { setArea(e.target.value); setLimit(PAGE); }}>
+          <option value="">All areas</option>
+          {areas && areaOptions.map(([k, x]) => <option key={k} value={k}>{x.name} ({x.n})</option>)}
         </select>
       </label>
       <div className="two-col">

@@ -68,6 +68,7 @@ const toParams = (f: FormData) => ({
   jain: f.jain,
   special: f.special,
   address: f.address,
+  area: f.area,
   details: f.details,
 });
 
@@ -172,6 +173,7 @@ export const supabaseBackend: Backend = {
       company: r.company ?? '',
       email: r.email ?? '',
       address: r.address ?? '',
+      area: r.area ?? '',
       photo: r.photo ?? '',
       thumb: r.thumb ?? '',
       attending: r.attending,
@@ -319,7 +321,6 @@ export const supabaseBackend: Backend = {
       .update({
         full_name: g.fullName, phone: g.phone, chapter_id: g.chapterId, company: g.company, attending: g.attending, adults: g.adults, kids: g.kids, jain: g.jain, special: g.special,
         // left out (undefined) when the form did not change them
-        email: g.email,
         details: g.details && { first: g.details.first, last: g.details.last, companion: g.details.companion, children: g.details.children },
       })
       .eq('id', id)
@@ -327,8 +328,9 @@ export const supabaseBackend: Backend = {
       .single();
     if (error?.code === '23505') throw new DuplicateError();
     if (error) throw error;
-    if (g.address !== undefined) {
-      const { error: e2 } = await sb().from('registration_private').upsert({ reg_id: id, address: g.address });
+    if (g.address !== undefined || g.area !== undefined) {
+      // only the changed one is sent, so the other stays as it is
+      const { error: e2 } = await sb().from('registration_private').upsert({ reg_id: id, address: g.address, area: g.area });
       if (e2) throw e2;
     }
   },
@@ -363,17 +365,14 @@ export const supabaseBackend: Backend = {
     await callStaff({ action: 'remove', userId });
   },
   async fetchGuestDetail(id) {
-    const { data, error } = await sb().from('registrations').select('photo,email').eq('id', id).single();
+    const { data, error } = await sb().from('registrations').select('photo').eq('id', id).single();
     if (error) throw error;
-    const extra = await sb().from('registration_private').select('address').eq('reg_id', id).maybeSingle();
-    return { photo: data.photo ?? '', email: data.email ?? '', address: extra.data?.address ?? '' };
+    const extra = await sb().from('registration_private').select('address,area').eq('reg_id', id).maybeSingle();
+    return { photo: data.photo ?? '', address: extra.data?.address ?? '', area: extra.data?.area ?? '' };
   },
   async fetchContacts() {
-    const [regs, extra] = await Promise.all([fetchAll('registrations', 'id,email'), fetchAll('registration_private', 'reg_id,address', 'reg_id')]);
-    const out: Record<string, { email: string; address: string }> = {};
-    for (const r of regs) out[r.id] = { email: r.email ?? '', address: '' };
-    for (const r of extra) if (out[r.reg_id]) out[r.reg_id].address = r.address;
-    return out;
+    const extra = await fetchAll('registration_private', 'reg_id,address,area', 'reg_id');
+    return Object.fromEntries(extra.map((r) => [r.reg_id, { address: r.address, area: r.area }]));
   },
   async fetchPhoto(id) {
     const rev = (await sb().from('registrations').select('photo_rev').eq('id', id).maybeSingle()).data?.photo_rev ?? 0;

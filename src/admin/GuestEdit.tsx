@@ -3,11 +3,12 @@ import { CHAPTERS } from '../chapters';
 import { childCount, emptyDetails, type Details } from '../family';
 import FamilyStep from '../FamilyStep';
 import type { GateGuest, GuestPatch } from '../model';
+import AreaPicker from '../AreaPicker';
 
 interface Props {
   g: GateGuest;
-  /** Email and home address; null when they could not be loaded (they are then left as they are). */
-  contact: { email: string; address: string } | null;
+  /** Home address and area; null when they could not be loaded (they are then left as they are). */
+  contact: { address: string; area: string } | null;
   onCancel: () => void;
   /** Returns an error message, or '' when saved. */
   onSave: (patch: GuestPatch) => Promise<string>;
@@ -20,8 +21,8 @@ export default function GuestEdit({ g, contact, onCancel, onSave }: Props) {
   });
   // registrations from the new form also keep who is coming; older ones and walk-ins only have counts
   const [details, setDetails] = useState<Details | undefined>(g.details && { ...emptyDetails(), ...g.details, food: g.jain > 0 ? 'nog' : 'regular' });
-  const [email, setEmail] = useState(contact?.email ?? '');
   const [address, setAddress] = useState(contact?.address ?? '');
+  const [area, setArea] = useState(contact?.area ?? '');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const set = (p: Partial<GuestPatch>) => setF((x) => ({ ...x, ...p }));
@@ -44,8 +45,8 @@ export default function GuestEdit({ g, contact, onCancel, onSave }: Props) {
     const family = details && (f.attending ? details : { ...details, companion: '' as const, children: emptyDetails().children });
     const msg = await onSave({
       ...f, ...counts, fullName, phone, details: family,
-      email: contact && email.trim() !== contact.email ? email.trim() : undefined,
       address: contact && address.trim() !== contact.address ? address.trim() : undefined,
+      area: contact && area.trim() !== contact.area ? area.trim() : undefined,
     });
     if (msg) {
       setErr(msg);
@@ -82,11 +83,11 @@ export default function GuestEdit({ g, contact, onCancel, onSave }: Props) {
       <label className="field"><span className="field-label">Company</span><input value={f.company} onChange={(e) => set({ company: e.target.value })} /></label>
       {contact ? (
         <>
-          <label className="field"><span className="field-label">Email</span><input type="email" value={email} maxLength={120} onChange={(e) => setEmail(e.target.value)} /></label>
           <label className="field"><span className="field-label">Home address</span><textarea value={address} maxLength={300} rows={3} onChange={(e) => setAddress(e.target.value)} /></label>
+          <AreaPicker label="Area" value={area} onChange={setArea} />
         </>
       ) : (
-        <p className="muted small">Email and address could not be loaded, so they cannot be changed now.</p>
+        <p className="muted small">Address and area could not be loaded, so they cannot be changed now.</p>
       )}
       <label className="check"><input type="checkbox" checked={!!f.attending} onChange={(e) => set({ attending: e.target.checked, adults: e.target.checked ? Math.max(1, f.adults) : f.adults })} /> Attending</label>
       {f.attending && (details ? (

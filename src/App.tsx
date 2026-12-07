@@ -8,6 +8,7 @@ import { childCount, childList, companionLabel, emptyDetails, type Details } fro
 import FindPass from './FindPass';
 import { dropPass, passUrl, savePass } from './myPass';
 import { isInstalled, promptInstall } from './install';
+import AreaPicker from './AreaPicker';
 import PhotoCropper from './PhotoCropper';
 import { passBlob, savePassBlob } from './pass';
 import { backend, DuplicateError, DuplicatePersonError, EditClosedError, RateLimitError } from './backend';
@@ -41,8 +42,8 @@ function validateContact(f: FormData): Errors {
   const e: Errors = {};
   if (!PHONE.test(normalizePhone(f.phone))) e.phone = T.phoneInvalid;
   if (f.attending === false) return e;
-  if (!/^\S+@\S+\.\S+$/.test(f.email.trim())) e.email = T.emailInvalid;
   if (!f.address?.trim()) e.address = T.required;
+  if (!f.area?.trim()) e.area = T.required;
   return e;
 }
 
@@ -334,12 +335,10 @@ export default function App() {
                 </Field>
                 {!declined && (
                   <>
-                    <Field label={T.email + ' *'} error={errors.email}>
-                      <input type="email" value={form.email} maxLength={120} autoComplete="email" onChange={(e) => set('email', e.target.value)} />
-                    </Field>
                     <Field label={T.address + ' *'} error={errors.address}>
                       <textarea value={form.address ?? ''} maxLength={300} autoComplete="street-address" rows={3} onChange={(e) => set('address', e.target.value)} />
                     </Field>
+                    <AreaPicker label={T.area + ' *'} value={form.area ?? ''} error={errors.area} onChange={(v) => set('area', v)} />
                     <Field label={T.company}>
                       <input value={form.company} maxLength={120} autoComplete="organization" onChange={(e) => set('company', e.target.value)} />
                     </Field>
@@ -383,8 +382,8 @@ export default function App() {
                   <div className="review-head"><strong>{T.stepNames[0]}</strong><button type="button" className="link" onClick={() => setStep(2)}>{T.edit}</button></div>
                   <dl>
                     <dt>{T.whatsapp}</dt><dd>+91 {phone}</dd>
-                    <dt>Email</dt><dd>{form.email}</dd>
                     <dt>{T.address}</dt><dd>{form.address}</dd>
+                    <dt>Area</dt><dd>{form.area}</dd>
                     {form.company && (<><dt>{T.company}</dt><dd>{form.company}</dd></>)}
                   </dl>
                 </div>

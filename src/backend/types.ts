@@ -39,10 +39,10 @@ export interface Backend {
   fetchDevices(): Promise<DeviceStatus[]>;
   /** thumbs=false leaves the pictures out (the dashboard reloads often and does not show them). */
   fetchAllRegistrations(thumbs?: boolean): Promise<GateGuest[]>;
-  /** Full-size photo, email and home address of one guest (not part of the cached gate list). */
-  fetchGuestDetail(id: string): Promise<{ photo: string; email: string; address: string }>;
-  /** Email and address of every guest, by id: used for the CSV. */
-  fetchContacts(): Promise<Record<string, { email: string; address: string }>>;
+  /** Full-size photo, home address and area of one guest (not part of the cached gate list). */
+  fetchGuestDetail(id: string): Promise<{ photo: string; address: string; area: string }>;
+  /** Address and area of every guest, by id: used for the CSV. */
+  fetchContacts(): Promise<Record<string, { address: string; area: string }>>;
   /** Asks the server to (re)send WhatsApp messages that are pending or failed. */
   sendPendingWhatsApp(): Promise<{ sent: number; failed: number; skipped: number }>;
 

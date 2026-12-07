@@ -15,6 +15,7 @@ export interface FormData {
   jain: number; // regular = adults + kids - jain
   special: string;
   address?: string; // home address, readable by super admins only
+  area?: string; // locality, kept and shown together with the address
   details?: Details; // who is coming; walk-ins do not have it
   editCode?: string; // set while a member is changing their own earlier response
 }
@@ -43,5 +44,6 @@ export const emptyForm = (): FormData => ({
   jain: 0,
   special: '',
   address: '',
+  area: '',
   details: emptyDetails(),
 });
