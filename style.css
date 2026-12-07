@@ -253,9 +253,9 @@ h3,
 }
 
 .event-panel {
-  width: min(640px, calc(100% - 28px));
+  width: min(560px, calc(100% - 28px));
   margin: 22px auto 0;
-  padding: 20px 22px;
+  padding: 20px 22px 16px;
   background: var(--card);
   color: var(--ink);
   border-radius: var(--radius);
@@ -263,11 +263,23 @@ h3,
   box-shadow: var(--shadow);
 }
 
-.event-brief {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 16px 28px;
+.event-head,
+.event-place {
+  display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.event-head {
+  align-items: stretch;
+}
+
+.event-when,
+.event-days {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
 }
 
 .event-date,
@@ -279,73 +291,95 @@ h3,
 }
 
 .event-date {
-  font-size: 1.2rem;
+  font-size: 1.12rem;
   font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
   color: var(--maroon-800);
-  letter-spacing: -0.01em;
 }
 
 .event-time {
-  margin-top: 2px;
+  margin-top: 3px;
   color: var(--gold-700);
-  font-size: 0.92rem;
+  font-size: 0.84rem;
   font-weight: 600;
+  letter-spacing: 0.01em;
 }
 
-.event-venue {
-  margin-top: 8px;
-  color: var(--ink);
-  font-size: 1rem;
-}
-
-.event-map {
-  display: inline-flex;
-  align-items: center;
-  margin-top: 12px;
-  padding: 6px 18px;
-  border: 1.5px solid var(--maroon-700);
-  border-radius: 999px;
-  color: var(--maroon-700);
-  font-size: 0.88rem;
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.event-map:hover {
-  background: rgba(107, 29, 50, 0.06);
-}
-
-.event-brief-stats {
+.event-days {
+  flex: 0 0 auto;
+  padding-left: 16px;
+  border-left: 1px solid rgba(154, 123, 26, 0.4);
   text-align: right;
 }
 
 .event-days strong {
   display: block;
-  font-size: clamp(2.2rem, 6vw, 2.8rem);
-  line-height: 0.95;
+  font-size: 2.15rem;
+  line-height: 0.9;
+  letter-spacing: -0.04em;
   color: var(--maroon-700);
   font-variant-numeric: tabular-nums;
 }
 
 .event-days span {
   display: block;
-  margin-top: 4px;
+  margin-top: 5px;
   color: var(--gold-700);
-  font-size: 0.78rem;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.event-place {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(154, 123, 26, 0.28);
+}
+
+.event-venue {
+  min-width: 0;
+  color: var(--ink);
+  font-size: 0.95rem;
   font-weight: 600;
+  line-height: 1.35;
+}
+
+.event-map {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
+  padding: 0 16px;
+  border: 1.5px solid var(--maroon-700);
+  border-radius: 999px;
+  color: var(--maroon-700);
+  font-size: 0.8rem;
+  font-weight: 700;
   letter-spacing: 0.04em;
+  text-decoration: none;
+}
+
+.event-map:hover {
+  background: var(--maroon-700);
+  color: var(--cream-100);
+}
+
+.event-map:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
 }
 
 .event-turnout {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  align-items: baseline;
-  gap: 2px 6px;
-  margin-top: 14px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(154, 123, 26, 0.18);
   color: var(--ink-muted);
   font-size: 0.86rem;
   line-height: 1.35;
+  text-align: right;
 }
 
 .event-turnout > strong,
@@ -355,26 +389,34 @@ h3,
 }
 
 .event-turnout > strong {
-  font-size: 1.45rem;
-  line-height: 1;
+  margin-right: 0.15em;
+  font-size: 1.15rem;
 }
 
-@media (max-width: 560px) {
-  .event-brief {
-    grid-template-columns: 1fr;
-    justify-items: center;
-    text-align: center;
+@media (max-width: 420px) {
+  .event-panel {
+    padding: 16px 14px 12px;
   }
 
-  .event-brief-stats {
-    text-align: center;
-    padding-top: 12px;
-    border-top: 1px solid rgba(154, 123, 26, 0.28);
-    width: 100%;
+  .event-head,
+  .event-place {
+    gap: 10px;
   }
 
-  .event-turnout {
-    justify-content: center;
+  .event-date {
+    font-size: 0.98rem;
+  }
+
+  .event-days {
+    padding-left: 10px;
+  }
+
+  .event-days strong {
+    font-size: 1.85rem;
+  }
+
+  .event-venue {
+    font-size: 0.88rem;
   }
 }
 

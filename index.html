@@ -11,7 +11,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icons/icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="style.css?v=26">
+  <link rel="stylesheet" href="style.css?v=30">
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to registration</a>
@@ -29,24 +29,24 @@
       <p class="hero-tagline">&ldquo;A celebration that connects hearts, appreciates achievements and creates lasting memories.&rdquo;</p>
       <section class="event-panel" aria-labelledby="event-details-title">
         <h2 id="event-details-title" class="sr-only">Event details</h2>
-        <div class="event-brief">
-          <div class="event-brief-main">
-            <p class="event-date">Sunday, 3 January 2027</p>
-            <p class="event-time">1PM onwards</p>
-            <p class="event-venue">Sampada Festivity, Surat</p>
-            <a class="event-map" href="https://maps.app.goo.gl/tdYMeeZ5kCVq5GyZ9" target="_blank" rel="noopener noreferrer">Map<span class="sr-only">, opens Google Maps</span></a>
+        <div class="event-head">
+          <div class="event-when">
+            <p class="event-date">3 January 2027</p>
+            <p class="event-time">Sunday · 1PM onwards</p>
           </div>
-          <div class="event-brief-stats">
-            <p class="event-days" role="timer">
-              <strong id="count-days">0</strong>
-              <span id="days-label">days to go</span>
-            </p>
-            <p class="event-turnout hidden">
-              <strong id="registered-people"></strong>
-              <span>people registered <span aria-hidden="true">·</span> <strong id="registered-families"></strong> families</span>
-            </p>
-          </div>
+          <p class="event-days" role="timer">
+            <strong id="count-days">0</strong>
+            <span id="days-label">days to go</span>
+          </p>
         </div>
+        <div class="event-place">
+          <p class="event-venue">Sampada Festivity, Surat</p>
+          <a class="event-map" href="https://maps.app.goo.gl/tdYMeeZ5kCVq5GyZ9" target="_blank" rel="noopener noreferrer">Map<span class="sr-only">, opens Google Maps</span></a>
+        </div>
+        <p class="event-turnout hidden">
+          <strong id="registered-people"></strong>
+          <span>people registered <span aria-hidden="true">·</span> <strong id="registered-families"></strong> families</span>
+        </p>
       </section>
     </header>
 
