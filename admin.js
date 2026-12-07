@@ -670,12 +670,12 @@
     }
     msg.textContent = 'Syncing…';
 
-    Promise.all([SparshDB.getUnsynced(), SparshDB.getUnsyncedSuggestions()])
+    Promise.all([SparshDB.getAll(), SparshDB.getSuggestions()])
       .then(function (parts) {
         var rows = parts[0] || [];
         var suggestions = parts[1] || [];
         if (!rows.length && !suggestions.length) {
-          msg.textContent = 'Everything on this device is already synced.';
+          msg.textContent = 'This browser has no saved registrations. Use Sync on the same phone or computer where the form was submitted.';
           return null;
         }
 
@@ -698,10 +698,13 @@
             }
             return Promise.all(jobs).then(function () {
               var n = (result.ids ? result.ids.length : 0) + (result.suggestionIds ? result.suggestionIds.length : 0);
-              msg.textContent =
-                n > 0
-                  ? 'Backed up ' + n + ' item(s) to Google Sheets and Drive.'
-                  : 'Sync could not complete. Data is still safe on this device.';
+              if (n > 0 && result.spreadsheetUrl) {
+                msg.textContent = 'Backed up ' + n + ' item(s). Open the sheet: ' + result.spreadsheetUrl;
+              } else if (n > 0) {
+                msg.textContent = 'Backed up ' + n + ' item(s) to Google Sheets and Drive.';
+              } else {
+                msg.textContent = 'Google did not save a sheet. In Apps Script, delete the file backup.js, then deploy a new version.';
+              }
               return refresh();
             });
           });

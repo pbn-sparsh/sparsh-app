@@ -1,5 +1,5 @@
 /* Sparsh 2027 service worker — caches the full app for offline use. */
-var CACHE = 'sparsh-2027-v12';
+var CACHE = 'sparsh-2027-v13';
 
 var ASSETS = [
   './',

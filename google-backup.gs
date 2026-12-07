@@ -19,7 +19,14 @@
 var BACKUP_KEY = 'sparsh2027-backup';
 
 function doGet() {
-  return json_({ ok: true, service: 'Sparsh 2027 backup' });
+  var url = getSpreadsheet_().getUrl();
+  var html = '<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Sparsh 2027 Backup</title></head>'
+    + '<body style="font-family:Arial,sans-serif;padding:24px;">'
+    + '<h1>Sparsh 2027 Backup</h1>'
+    + '<p><a href="' + url + '">Open the Google Sheet</a></p>'
+    + '<p>' + url + '</p>'
+    + '</body></html>';
+  return HtmlService.createHtmlOutput(html);
 }
 
 function doPost(e) {

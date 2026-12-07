@@ -58,7 +58,7 @@
   }
 
   function isSuccess(result) {
-    return !!(result && (result.ok || result.opaque) && !result.skipped && !result.offline);
+    return !!(result && result.ok === true && !result.raw && !result.skipped && !result.offline);
   }
 
   var SparshBackup = {
@@ -79,7 +79,7 @@
         return Promise.resolve({ ok: true, count: 0 });
       }
 
-      var chain = Promise.resolve({ ok: true, count: 0, ids: [], suggestionIds: [] });
+      var chain = Promise.resolve({ ok: true, count: 0, ids: [], suggestionIds: [], spreadsheetUrl: '' });
 
       records.forEach(function (record) {
         chain = chain.then(function (acc) {
@@ -87,6 +87,7 @@
             if (isSuccess(result)) {
               acc.ids.push(record.id);
               acc.count += 1;
+              if (result.spreadsheetUrl) acc.spreadsheetUrl = result.spreadsheetUrl;
             } else if (result && result.error === 'duplicate') {
               acc.ids.push(record.id);
             } else if (result && result.skipped) {

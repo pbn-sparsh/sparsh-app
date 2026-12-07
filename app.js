@@ -336,7 +336,7 @@
 
     function afterLocalSave(savedLocally) {
       return SparshBackup.sendSuggestion(suggestion).then(function (result) {
-        if (savedLocally && result && (result.ok || result.opaque)) {
+        if (savedLocally && result && result.ok === true && !result.raw) {
           suggestion.synced = true;
           return SparshDB.putSuggestion(suggestion);
         }
@@ -355,7 +355,7 @@
         return afterLocalSave(true);
       }, function () {
         return SparshBackup.sendSuggestion(suggestion).then(function (result) {
-          if (result && (result.ok || result.opaque)) {
+          if (result && result.ok === true && !result.raw) {
             $('suggestion-text').value = '';
             $('suggestion-name').value = '';
             msg.textContent = 'Thank you — your suggestion was saved to Google Sheets.';
@@ -787,7 +787,7 @@
     return write
       .then(function (saved) {
         SparshBackup.sendRegistration(saved).then(function (result) {
-          if (result && (result.ok || result.opaque) && saved.id) {
+          if (result && result.ok === true && !result.raw && saved.id) {
             saved.synced = true;
             SparshDB.put(saved);
           }
@@ -802,7 +802,7 @@
           if (result && result.error === 'duplicate') {
             return Promise.reject({ name: 'ConstraintError' });
           }
-          if (result && (result.ok || result.opaque)) {
+          if (result && result.ok === true && !result.raw) {
             record.synced = true;
             return { record: record, local: false };
           }
