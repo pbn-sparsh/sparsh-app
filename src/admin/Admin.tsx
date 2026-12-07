@@ -50,6 +50,25 @@ function Desk({ session, onOut }: { session: Session; onOut: () => void }) {
   const s = gate.state;
   const ready = !!s && s.guests.length > 0;
 
+  // Back must not drop a signed-in volunteer onto the guest form: it returns to Scan and stays on the desk.
+  useEffect(() => {
+    const hold = () => {
+      if (!history.state?.desk) history.pushState({ desk: true }, '');
+    };
+    const back = () => {
+      setTab('scan');
+      hold();
+    };
+    hold();
+    // browsers ignore history added before the person has touched the page, so add it again on a tap
+    window.addEventListener('pointerdown', hold);
+    window.addEventListener('popstate', back);
+    return () => {
+      window.removeEventListener('pointerdown', hold);
+      window.removeEventListener('popstate', back);
+    };
+  }, []);
+
   const badge = gate.pending === 0 ? (gate.online ? '✓ Synced' : '✓ Synced · offline') : `${gate.pending} pending`;
   const badgeClass = gate.pending === 0 ? 'ok' : gate.online ? 'warn' : 'bad';
 
