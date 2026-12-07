@@ -1,4 +1,4 @@
-import type { DeviceStatus, Entry, GateGuest, Session, StaffMember } from '../model';
+import type { DeviceStatus, Entry, GateGuest, Session, StaffMember, GuestPatch, GuestStamp, Suggestion } from '../model';
 import type { FormData, Registration } from '../types';
 
 export interface Backend {
@@ -12,8 +12,8 @@ export interface Backend {
   signOut(): Promise<void>;
 
   fetchGuestList(): Promise<GateGuest[]>;
-  /** Ids of all registrations (tiny), and the rows for some of them: used to update the cached list cheaply. */
-  fetchGuestIds(): Promise<string[]>;
+  /** Id and edit time of all registrations (tiny), and the rows for some of them: used to update the cached list cheaply. */
+  fetchGuestIds(): Promise<GuestStamp[]>;
   fetchGuestsByIds(ids: string[]): Promise<GateGuest[]>;
   fetchEntries(): Promise<Entry[]>;
   /** Idempotent: entries with a known id are ignored. */
@@ -29,6 +29,13 @@ export interface Backend {
   fetchGuestDetail(id: string): Promise<{ photo: string; email: string }>;
   /** Asks the server to (re)send WhatsApp messages that are pending or failed. */
   sendPendingWhatsApp(): Promise<{ sent: number; failed: number; skipped: number }>;
+
+  // super admin only: corrections
+  updateRegistration(id: string, patch: GuestPatch): Promise<void>;
+  deleteRegistration(id: string): Promise<void>;
+  /** Sends this guest's WhatsApp message again, even if it was already sent. */
+  resendWhatsApp(id: string): Promise<'sent' | 'failed' | 'skipped'>;
+  fetchSuggestions(): Promise<Suggestion[]>;
 
   // super admin only: desk volunteers
   listStaff(): Promise<StaffMember[]>;

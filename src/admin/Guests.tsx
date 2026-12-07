@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { backend } from '../backend';
+import { DuplicateError } from '../backend/types';
 import { CHAPTERS } from '../chapters';
 import { whoWhere, type Entry, type GateGuest } from '../model';
 import { qrDataUrl } from '../pass';
+import GuestEdit from './GuestEdit';
 
 const PAGE = 50;
 const chapterName = (id: string) => CHAPTERS.find((c) => c.id === id)?.name ?? id;
@@ -37,7 +39,39 @@ function downloadCsv(rows: GateGuest[], log: Log) {
   URL.revokeObjectURL(a.href);
 }
 
-function Detail({ g, entries, onClose }: { g: GateGuest; entries: Entry[]; onClose: () => void }) {
+function Detail({ g, entries, onClose, onChanged }: { g: GateGuest; entries: Entry[]; onClose: () => void; onChanged: (next: GateGuest | null) => void }) {
+  const [editing, setEditing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+
+  async function resend() {
+    if (!window.confirm(`Send the WhatsApp message to ${g.fullName} (${g.phone}) again?`)) return;
+    setBusy(true);
+    setMsg('');
+    try {
+      const r = await backend!.resendWhatsApp(g.id);
+      setMsg(r === 'sent' ? 'Sent.' : r === 'failed' ? 'Sending failed. Check the error above.' : 'Not sent (no template for this reply).');
+      const fresh = (await backend!.fetchGuestsByIds([g.id]))[0];
+      if (fresh) onChanged(fresh);
+    } catch {
+      setMsg('Could not reach the WhatsApp sender.');
+    }
+    setBusy(false);
+  }
+
+  async function remove() {
+    if (!window.confirm(`Delete ${g.fullName} (${g.code})? Their pass will stop working. This cannot be undone.`)) return;
+    setBusy(true);
+    setMsg('');
+    try {
+      await backend!.deleteRegistration(g.id);
+      onChanged(null);
+    } catch {
+      setMsg('Could not delete. Check the internet and try again.');
+      setBusy(false);
+    }
+  }
+
   const [more, setMore] = useState<{ photo: string; email: string } | null>(null);
   const [qr, setQr] = useState('');
   useEffect(() => {
@@ -45,6 +79,24 @@ function Detail({ g, entries, onClose }: { g: GateGuest; entries: Entry[]; onClo
     qrDataUrl(g.code, 240).then(setQr);
   }, [g.id, g.code]);
   const photo = more?.photo || g.thumb;
+  if (editing)
+    return (
+      <GuestEdit
+        g={g}
+        onCancel={() => setEditing(false)}
+        onSave={async (patch) => {
+          try {
+            await backend!.updateRegistration(g.id, patch);
+          } catch (x) {
+            return x instanceof DuplicateError ? 'Another registration already uses this number.' : 'Could not save. Check the internet and try again.';
+          }
+          setEditing(false);
+          setMsg('Saved. If the counts changed, resend WhatsApp so the pass shows them.');
+          onChanged({ ...g, ...patch });
+          return '';
+        }}
+      />
+    );
   return (
     <section className="card">
       <div className="person-row">
@@ -69,6 +121,12 @@ function Detail({ g, entries, onClose }: { g: GateGuest; entries: Entry[]; onClo
         </tbody>
       </table>
       {qr && <img src={qr} alt={g.code} width={160} height={160} style={{ display: 'block', margin: '10px auto' }} />}
+      {msg && <p className="alert warn">{msg}</p>}
+      <div className="seg">
+        <button disabled={busy} onClick={() => setEditing(true)}>Edit</button>
+        {backend!.mode === 'supabase' && <button disabled={busy} onClick={resend}>{busy ? 'Please wait…' : 'Resend WhatsApp'}</button>}
+        <button disabled={busy} onClick={remove}>Delete</button>
+      </div>
       <button className="btn ghost block" onClick={onClose}>Back to list</button>
     </section>
   );
@@ -107,7 +165,11 @@ export default function Guests() {
     );
   }, [all, q, chapter, att, wa]);
 
-  if (open) return <Detail g={open} entries={log.get(open.id) ?? []} onClose={() => setOpen(null)} />;
+  const changed = (next: GateGuest | null) => {
+    setAll((list) => (list ?? []).flatMap((x) => (x.id !== open!.id ? [x] : next ? [next] : [])));
+    setOpen(next);
+  };
+  if (open) return <Detail key={open.id} g={open} entries={log.get(open.id) ?? []} onClose={() => setOpen(null)} onChanged={changed} />;
   const people = rows.filter((g) => g.attending).reduce((n, g) => n + g.adults + g.kids, 0);
 
   return (

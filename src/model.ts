@@ -4,7 +4,13 @@ import type { Registration } from './types';
 export type GateGuest = Pick<
   Registration,
   'id' | 'code' | 'fullName' | 'phone' | 'chapterId' | 'company' | 'thumb' | 'attending' | 'adults' | 'kids' | 'jain' | 'special' | 'createdAt' | 'source'
-> & { waStatus?: string | null; waError?: string | null }; // WhatsApp delivery state (set by the server)
+> & { waStatus?: string | null; waError?: string | null; updatedAt?: string | null }; // WhatsApp state and last edit time are set by the server
+
+/** Id and last edit time of a registration: enough to know what a phone has to download again. */
+export type GuestStamp = { id: string; updatedAt: string | null };
+
+/** What a super admin can correct. */
+export type GuestPatch = Pick<GateGuest, 'fullName' | 'phone' | 'chapterId' | 'company' | 'attending' | 'adults' | 'kids' | 'jain' | 'special'>;
 
 /** One admit action at a gate. id makes retries idempotent. */
 export interface Entry {
@@ -32,6 +38,13 @@ export interface DeviceStatus {
   seq: number; // how many scans the device says it made
   pending: number; // how many it says are not yet uploaded
   userName?: string; // who is signed in on it
+}
+
+export interface Suggestion {
+  id: string;
+  name: string;
+  text: string;
+  createdAt: string;
 }
 
 export interface Session {

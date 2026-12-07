@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import type { DeviceStatus, Entry, GateGuest, Session, StaffMember } from '../model';
+import type { DeviceStatus, Entry, GateGuest, Session, StaffMember, Suggestion } from '../model';
 import type { FormData, Registration } from '../types';
 import { DuplicateError, RateLimitError, type Backend } from './types';
 
@@ -10,7 +10,7 @@ let client: SupabaseClient | null = null;
 const sb = () => (client ??= createClient(url, anon, { auth: { persistSession: true, autoRefreshToken: true } }));
 
 const GUEST_COLS =
-  'id,code,full_name,phone,chapter_id,company,thumb,attending,adults,kids,jain,special,created_at,source,wa_status,wa_error';
+  'id,code,full_name,phone,chapter_id,company,thumb,attending,adults,kids,jain,special,created_at,source,wa_status,wa_error,updated_at';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const toGuest = (r: any): GateGuest => ({
@@ -30,6 +30,7 @@ const toGuest = (r: any): GateGuest => ({
   source: r.source,
   waStatus: r.wa_status ?? null,
   waError: r.wa_error ?? null,
+  updatedAt: r.updated_at ?? null,
 });
 
 const toEntry = (r: any): Entry => ({
@@ -156,7 +157,7 @@ export const supabaseBackend: Backend = {
     return (await fetchAll('registrations', GUEST_COLS)).map(toGuest);
   },
   async fetchGuestIds() {
-    return (await fetchAll('registrations', 'id')).map((r) => r.id as string);
+    return (await fetchAll('registrations', 'id,updated_at')).map((r) => ({ id: r.id as string, updatedAt: (r.updated_at ?? null) as string | null }));
   },
   async fetchGuestsByIds(ids) {
     const out: GateGuest[] = [];
@@ -227,6 +228,34 @@ export const supabaseBackend: Backend = {
     if (error) throw error;
     const c = data?.counts ?? {};
     return { sent: c.sent ?? 0, failed: c.failed ?? 0, skipped: c.skipped ?? 0 };
+  },
+  async updateRegistration(id, g) {
+    // select() so that a change blocked by the rules is reported instead of silently doing nothing
+    const { error } = await sb()
+      .from('registrations')
+      .update({ full_name: g.fullName, phone: g.phone, chapter_id: g.chapterId, company: g.company, attending: g.attending, adults: g.adults, kids: g.kids, jain: g.jain, special: g.special })
+      .eq('id', id)
+      .select('id')
+      .single();
+    if (error?.code === '23505') throw new DuplicateError();
+    if (error) throw error;
+  },
+  async deleteRegistration(id) {
+    const { error } = await sb().from('registrations').delete().eq('id', id).select('id').single();
+    if (error) throw error;
+  },
+  async resendWhatsApp(id) {
+    // the sender only picks up rows that are not already sent
+    const { error } = await sb().from('registrations').update({ wa_status: null, wa_error: null }).eq('id', id);
+    if (error) throw error;
+    const { data, error: e2 } = await sb().functions.invoke('send-whatsapp', { body: { id } });
+    if (e2) throw e2;
+    return data.result;
+  },
+  async fetchSuggestions() {
+    const { data, error } = await sb().from('suggestions').select('id,name,text,created_at').order('created_at', { ascending: false }).limit(200);
+    if (error) throw error;
+    return (data ?? []).map((r: any): Suggestion => ({ id: r.id, name: r.name ?? '', text: r.text, createdAt: r.created_at }));
   },
   async listStaff() {
     const { data, error } = await sb().from('staff').select('user_id,name,email,role').order('name');

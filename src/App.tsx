@@ -226,6 +226,7 @@ export default function App() {
                   </div>
                   {errors.photo && <span className="error">{errors.photo}</span>}
                 </div>
+                <p className="muted small">{T.privacy}</p>
                 <button type="button" className="btn gold block" onClick={toAttend}>
                   {T.cont}
                 </button>
@@ -295,6 +296,7 @@ export default function App() {
                   </dl>
                 </div>
                 {submitError && <p className="error">{submitError}</p>}
+                <p className="muted small">{T.privacy}</p>
                 <div className="row">
                   <button type="button" className="btn ghost" onClick={() => setStep(3)}>{T.back}</button>
                   <button type="button" className="btn gold" disabled={busy} onClick={() => submit({ ...form, attending: true, jain })}>

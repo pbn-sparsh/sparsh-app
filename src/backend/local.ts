@@ -1,7 +1,7 @@
 // DEV-ONLY backend: pretends to be the server using this browser's IndexedDB,
 // so the whole flow can be tried without Supabase. Never used in production builds.
 import { kvGet, kvSet } from '../kv';
-import type { DeviceStatus, Entry, GateGuest, Session, StaffMember } from '../model';
+import type { DeviceStatus, Entry, GateGuest, Session, StaffMember, Suggestion } from '../model';
 import type { FormData, Registration } from '../types';
 import { DuplicateError, type Backend } from './types';
 
@@ -29,7 +29,7 @@ export const localBackend: Backend = {
   },
   async sendSuggestion(name, text) {
     const all = await kvGet<unknown[]>('srv.sugg', []);
-    await kvSet('srv.sugg', [...all, { name, text, createdAt: new Date().toISOString() }]);
+    await kvSet('srv.sugg', [...all, { id: crypto.randomUUID(), name, text, createdAt: new Date().toISOString() }]);
   },
   async getSession() {
     return kvGet<Session | null>('srv.session', null);
@@ -47,7 +47,7 @@ export const localBackend: Backend = {
     return (await kvGet<Registration[]>('srv.regs', [])).map(strip);
   },
   async fetchGuestIds() {
-    return (await kvGet<Registration[]>('srv.regs', [])).map((r) => r.id);
+    return (await kvGet<GateGuest[]>('srv.regs', [])).map((r) => ({ id: r.id, updatedAt: r.updatedAt ?? null }));
   },
   async fetchGuestsByIds(ids) {
     return (await kvGet<Registration[]>('srv.regs', [])).filter((r) => ids.includes(r.id)).map(strip);
@@ -75,6 +75,21 @@ export const localBackend: Backend = {
   },
   async sendPendingWhatsApp() {
     return { sent: 0, failed: 0, skipped: 0 }; // WhatsApp only exists with the real backend
+  },
+  async updateRegistration(id, patch) {
+    const all = await kvGet<Registration[]>('srv.regs', []);
+    if (all.some((r) => r.id !== id && r.source === 'online' && r.phone === patch.phone && all.find((x) => x.id === id)?.source === 'online')) throw new DuplicateError();
+    await kvSet('srv.regs', all.map((r) => (r.id === id ? { ...r, ...patch, updatedAt: new Date().toISOString() } : r)));
+  },
+  async deleteRegistration(id) {
+    const all = await kvGet<Registration[]>('srv.regs', []);
+    await kvSet('srv.regs', all.filter((r) => r.id !== id));
+  },
+  async resendWhatsApp() {
+    return 'skipped' as const; // WhatsApp only exists with the real backend
+  },
+  async fetchSuggestions() {
+    return (await kvGet<Suggestion[]>('srv.sugg', [])).slice().reverse();
   },
   async listStaff() {
     const me = await kvGet<Session | null>('srv.session', null);

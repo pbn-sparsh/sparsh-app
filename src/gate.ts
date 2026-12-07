@@ -160,19 +160,20 @@ export async function downloadList(commit: Commit, get: Get): Promise<void> {
   }));
 }
 
-/** Light update: ask for the ids only, then download just the guests this phone does not have. */
+/** Light update: ask for ids and edit times, then download only guests that are new or were edited. */
 export async function updateList(commit: Commit, get: Get): Promise<void> {
   if (!get().guests.length) return downloadList(commit, get);
   const b = need();
-  const before = new Set(get().guests.map((g) => g.id));
-  const ids = new Set(await b.fetchGuestIds());
-  const added = await b.fetchGuestsByIds([...ids].filter((id) => !before.has(id)));
+  const before = new Map(get().guests.map((g) => [g.id, g.updatedAt ?? null]));
+  const server = await b.fetchGuestIds();
+  const ids = new Set(server.map((x) => x.id));
+  const fresh = await b.fetchGuestsByIds(server.filter((x) => !before.has(x.id) || before.get(x.id) !== x.updatedAt).map((x) => x.id));
   await commit((s) => {
-    const have = new Set(s.guests.map((g) => g.id));
-    return {
-      guests: [...s.guests.filter((g) => ids.has(g.id) || !before.has(g.id)), ...added.filter((g) => !have.has(g.id))],
-      listUpdatedAt: new Date().toISOString(),
-    };
+    const next = new Map(fresh.map((g) => [g.id, g]));
+    // drop deleted guests, replace edited ones, add new ones
+    const kept = s.guests.filter((g) => ids.has(g.id) || !before.has(g.id)).map((g) => next.get(g.id) ?? g);
+    const have = new Set(kept.map((g) => g.id));
+    return { guests: [...kept, ...fresh.filter((g) => !have.has(g.id))], listUpdatedAt: new Date().toISOString() };
   });
 }
 

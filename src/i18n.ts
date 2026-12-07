@@ -36,6 +36,7 @@ export const T = {
   reviewTitle: 'તમારી Details Check કરો',
   edit: 'Edit',
   submit: 'Submit કરો',
+  privacy: 'તમારો Photo અને Mobile Number ફક્ત Sparsh 2027 ના Registration, Entry Pass અને Gate Check માટે જ વપરાશે.',
   submitting: 'Submit થઈ રહ્યું છે…',
   required: 'આ Details જરૂરી છે',
   phoneInvalid: 'સાચો 10 digit Mobile Number લખો',

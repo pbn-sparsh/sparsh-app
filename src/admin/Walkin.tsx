@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { CHAPTERS } from '../chapters';
-import { compressImage } from '../image';
 import type { GateGuest } from '../model';
+import PhotoCropper from '../PhotoCropper';
 import type { Gate } from './useGate';
 
 const PHONE = /^[6-9]\d{9}$/;
@@ -10,14 +10,9 @@ export default function Walkin({ gate }: { gate: Gate }) {
   const [f, setF] = useState({ fullName: '', phone: '', chapterId: '', company: '', photo: '', thumb: '', adults: 1, kids: 0, jain: 0 });
   const [err, setErr] = useState('');
   const [done, setDone] = useState<GateGuest | null>(null);
+  const [cropFile, setCropFile] = useState<File | null>(null);
   const total = f.adults + f.kids;
   const set = (p: Partial<typeof f>) => setF((x) => ({ ...x, ...p }));
-
-  async function photo(file?: File) {
-    if (!file) return;
-    const [p, t] = await Promise.all([compressImage(file), compressImage(file, 160, 0.7)]);
-    set({ photo: p, thumb: t });
-  }
 
   async function save() {
     const phone = f.phone.replace(/\D/g, '').slice(-10);
@@ -55,7 +50,7 @@ export default function Walkin({ gate }: { gate: Gate }) {
         <span className="field-label">Photo *</span>
         <div className="photo-row">
           <div className="photo-preview">{f.photo ? <img src={f.photo} alt="" /> : 'Photo'}</div>
-          <label className="btn ghost">Take photo<input type="file" accept="image/*" capture="user" hidden onChange={(e) => photo(e.target.files?.[0])} /></label>
+          <label className="btn ghost">Take photo<input type="file" accept="image/*" capture="user" hidden onChange={(e) => { setCropFile(e.target.files?.[0] ?? null); e.target.value = ''; }} /></label>
         </div>
       </div>
       <div className="steppers">
@@ -65,6 +60,14 @@ export default function Walkin({ gate }: { gate: Gate }) {
       </div>
       {err && <p className="error">{err}</p>}
       <button className="btn gold block" onClick={save}>Register and admit {total}</button>
+      {cropFile && (
+        <PhotoCropper
+          file={cropFile}
+          onCancel={() => setCropFile(null)}
+          onError={() => { setCropFile(null); setErr('Could not read that photo. Try again.'); }}
+          onDone={(photo, thumb) => { set({ photo, thumb }); setCropFile(null); }}
+        />
+      )}
     </section>
   );
 }

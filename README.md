@@ -15,14 +15,41 @@ Without Supabase keys, `npm run dev` uses a **dev-only local backend** (this bro
 ## Connect Supabase
 
 1. Create a Supabase project. In the SQL editor run `supabase/migrations/0001_init.sql`.
-2. Also run `0002_whatsapp.sql`, `0003_staff_and_rate_limit.sql` and `0004_who_and_where.sql` (before deploying the app). Create the **first** super admin by hand (Authentication → Users, then the `insert into staff` line at the bottom of `0001_init.sql`). After that, add volunteers inside the app: `/admin` → **Volunteers** (name, email, temporary password, role). That tab uses the `manage-staff` function below.
+2. Also run `0002_whatsapp.sql`, `0003_staff_and_rate_limit.sql`, `0004_who_and_where.sql` and `0005_edit_delete.sql` (before deploying the app). Create the **first** super admin by hand (Authentication → Users, then the `insert into staff` line at the bottom of `0001_init.sql`). After that, add volunteers inside the app: `/admin` → **Volunteers** (name, email, temporary password, role). That tab uses the `manage-staff` function below.
 3. Copy `.env.example` to `.env.local` and fill `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (public anon key only; never the service_role key).
 4. In Netlify set the same two variables. The `_redirects` file makes `/admin` work.
 
-## Event-day basics
+## Event-day checklist
 
-- Before the event, on good wifi: open `/admin` on each gate phone, sign in, tap **Download** (guest list), then Add to Home Screen. Check "Guest list N ✓".
-- Scans work offline; they upload automatically when a connection is available. The badge shows `✓ Synced` or `N pending`. The Dashboard → Sync health lists every device.
+**A week before**
+
+- Stop deploying. A new version reaches a gate phone only after the app is closed and reopened.
+- Super admin → Volunteers: one login per volunteer.
+- Test one full round on two real phones: scan, admit, airplane mode, scan again, back online, check the Dashboard.
+
+**The day before, on good wifi, on every gate phone**
+
+1. Open `/admin` on the final domain, sign in, tap **Install app**.
+2. Give the phone its own gate name (Gate 1, Gate 2, …).
+3. Check "Guest list N ✓" and that N matches the Dashboard.
+4. Allow the camera, then close the app, turn on airplane mode, open it again and scan one pass.
+5. Charge fully; carry power banks.
+
+**During the event**
+
+- Scans work offline and upload by themselves. Badge: `✓ Synced` or `N pending`.
+- Dashboard → Sync health lists every phone; "More inside than registered" shows a pass admitted at two gates.
+- A phone that cannot upload: tap **Save unsent scans to a file**, move the file to a phone with internet, and a super admin uses Dashboard → **Import a backup file**. Importing twice is safe.
+- Keep a printed or CSV guest list (Guests → Download CSV) as the last fallback.
+
+**After**
+
+- Open every gate phone with internet until it shows `✓ Synced`, before anyone uninstalls or clears it.
+- Download the CSV.
+
+## Corrections
+
+Super admin → Guests → open a guest: **Edit**, **Resend WhatsApp** (also use it after changing counts, so the pass shows them) or **Delete**. Gate phones pick up edits and deletions within 5 minutes when online.
 
 ## WhatsApp (WAPANEL)
 

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { backend } from '../backend';
+import { saveBackup } from '../backup';
 import type { Session } from '../model';
 import Dashboard from './Dashboard';
 import Entries from './Entries';
@@ -87,6 +88,7 @@ function Desk({ session, onOut }: { session: Session; onOut: () => void }) {
               <input defaultValue={s.deviceName} placeholder="e.g. Gate 2" onBlur={(e) => gate.rename(e.target.value.trim())} />
             </label>
             {gate.error && <p className="error">{gate.error}</p>}
+            {gate.pending > 0 && <button className="btn ghost small" onClick={() => saveBackup(s)}>Save unsent scans to a file ({gate.pending})</button>}
             <InstallButton />
           </section>
         )}

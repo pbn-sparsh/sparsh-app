@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { backend } from '../backend';
+import { importBackup } from '../backup';
 import { CHAPTERS } from '../chapters';
-import type { DeviceStatus, Entry, GateGuest } from '../model';
+import { whoWhere, type DeviceStatus, type Entry, type GateGuest, type Suggestion } from '../model';
 
 interface Data {
   regs: GateGuest[];
@@ -43,6 +44,7 @@ export default function Dashboard({ online }: { online: boolean }) {
   const [err, setErr] = useState('');
   const [waMsg, setWaMsg] = useState('');
   const [waBusy, setWaBusy] = useState(false);
+  const [ideas, setIdeas] = useState<Suggestion[] | null>(null);
 
   async function retryWhatsApp() {
     setWaBusy(true);
@@ -55,6 +57,19 @@ export default function Dashboard({ online }: { online: boolean }) {
       setWaMsg('Could not reach the WhatsApp sender.');
     }
     setWaBusy(false);
+  }
+
+  const [importMsg, setImportMsg] = useState('');
+  async function restore(file?: File) {
+    if (!file) return;
+    setImportMsg('Importing…');
+    try {
+      const r = await importBackup(file);
+      setImportMsg(`Imported ${r.scans} scan(s) and ${r.walkins} walk-in(s).`);
+      await load();
+    } catch (x) {
+      setImportMsg(x instanceof Error && x.message.startsWith('Not a') ? x.message : 'Import failed. Check the internet and try the same file again.');
+    }
   }
 
   const load = useCallback(async () => {
@@ -118,6 +133,13 @@ export default function Dashboard({ online }: { online: boolean }) {
       const key = `${String(d.getHours()).padStart(2, '0')}:${String(Math.floor(d.getMinutes() / 15) * 15).padStart(2, '0')}`;
       buckets.set(key, (buckets.get(key) ?? 0) + e.adultsIn + e.kidsIn);
     }
+    // two gates that are offline can both admit the same pass; this shows it once both have uploaded
+    const over = regs.flatMap((r) => {
+      const i = inBy.get(r.id);
+      if (!i || (i.a <= r.adults && i.k <= r.kids)) return [];
+      const where = entries.filter((e) => e.regId === r.id).map(whoWhere);
+      return [{ id: r.id, text: `${r.fullName} (${r.code}): inside ${i.a} + ${i.k}, registered ${r.adults} + ${r.kids} · ${[...new Set(where)].join(', ')}` }];
+    });
     const timeline = [...buckets.entries()].sort().map(([label, a]) => ({ label, a }));
     const peak = timeline.reduce((p, t) => (t.a > p.a ? t : p), { label: '-', a: 0 });
     const phoneCount = new Map<string, number>();
@@ -134,7 +156,7 @@ export default function Dashboard({ online }: { online: boolean }) {
       walkins: regs.filter((r) => r.source === 'walkin').length,
       overrides: entries.filter((e) => e.override).length,
       dupPhones: [...phoneCount.values()].filter((n) => n > 1).length,
-      chapters, cities, timeline, peak,
+      chapters, cities, timeline, peak, over,
       missingChapters: chapters.filter((c) => c.reg > 0 && c.arr === 0),
     };
   }, [data]);
@@ -179,6 +201,12 @@ export default function Dashboard({ online }: { online: boolean }) {
           <Stat n={m.walkins} label="Walk-ins" sub={`${m.overrides} overrides`} />
         </div>
       </section>
+      {m.over.length > 0 && (
+        <section className="card">
+          <h2>More inside than registered ({m.over.length})</h2>
+          {m.over.map((o) => <p key={o.id} className="muted small">{o.text}</p>)}
+        </section>
+      )}
       <section className="card">
         <h2>Food</h2>
         <Bars rows={[{ label: 'Jain', a: m.jain, b: m.inJain }, { label: 'Regular', a: m.regular, b: m.inRegular }]} />
@@ -225,7 +253,19 @@ export default function Dashboard({ online }: { online: boolean }) {
             ))}
           </ul>
         )}
-        {m.dupPhones > 0 && <p className="alert warn">{m.dupPhones} phone number(s) appear more than once (walk-in clash). Review in Supabase.</p>}
+        {m.dupPhones > 0 && <p className="alert warn">{m.dupPhones} phone number(s) appear more than once (walk-in clash). Search the number in the Guests tab.</p>}
+        <label className="btn ghost small">Import a backup file<input type="file" accept=".json,application/json" hidden onChange={(e) => { restore(e.target.files?.[0]); e.target.value = ''; }} /></label>
+        {importMsg && <p className="muted small">{importMsg}</p>}
+      </section>
+      <section className="card">
+        <div className="row-between">
+          <h2>Suggestions</h2>
+          <button className="btn ghost small" onClick={() => backend!.fetchSuggestions().then(setIdeas, () => setErr('Could not load suggestions.'))}>{ideas ? 'Refresh' : 'Show'}</button>
+        </div>
+        {ideas?.length === 0 && <p className="muted">No suggestions yet.</p>}
+        {ideas?.map((x) => (
+          <p key={x.id} className="small">{x.text}<br /><span className="muted">{x.name || 'No name'} · {new Date(x.createdAt).toLocaleDateString()}</span></p>
+        ))}
       </section>
     </>
   );
