@@ -6,6 +6,8 @@ export interface Backend {
   /** Guest form. The server creates the pass code. */
   submitRegistration(form: FormData): Promise<Registration>;
   sendSuggestion(name: string, text: string): Promise<void>;
+  /** Whether this 10 digit number already has an online registration. */
+  isRegistered(phone: string): Promise<boolean>;
 
   getSession(): Promise<Session | null>;
   signIn(email: string, password: string): Promise<Session>;

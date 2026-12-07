@@ -141,6 +141,11 @@ export const supabaseBackend: Backend = {
     }
     return { ...f, id: data.id, code: data.code, createdAt: data.created_at, source: 'online' };
   },
+  async isRegistered(phone) {
+    const { data, error } = await sb().rpc('phone_registered', { p_phone: phone });
+    if (error) throw error;
+    return data === true;
+  },
   async sendSuggestion(name, text) {
     const { error } = await sb().from('suggestions').insert({ name, text });
     if (error) throw error;

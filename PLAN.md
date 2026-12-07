@@ -8,7 +8,7 @@
 |---|---|
 | Frontend | React + TypeScript + Vite, PWA plugin (offline/installable) |
 | Backend | Supabase: PostgreSQL, Auth, Storage (photos), Edge Functions (TypeScript) |
-| Hosting | Static hosting (Netlify or Cloudflare Pages), HTTPS, custom subdomain (e.g. pbnsparsh.webito.ai) via CNAME |
+| Hosting | Static hosting (Netlify or Cloudflare Pages), HTTPS, custom subdomain (e.g. pbn-sparsh.webito.ai) via CNAME |
 | Charts | Recharts (light) |
 | WhatsApp | Provider API called from an Edge Function (token in server secrets, never in the browser) |
 Clean URLs (`/admin`, no `.html`). No Next.js, no custom Node server.

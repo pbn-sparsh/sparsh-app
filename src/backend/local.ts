@@ -27,6 +27,9 @@ export const localBackend: Backend = {
     await kvSet('srv.regs', [...all, reg]);
     return reg;
   },
+  async isRegistered(phone) {
+    return (await kvGet<Registration[]>('srv.regs', [])).some((r) => r.source === 'online' && r.phone === phone);
+  },
   async sendSuggestion(name, text) {
     const all = await kvGet<unknown[]>('srv.sugg', []);
     await kvSet('srv.sugg', [...all, { id: crypto.randomUUID(), name, text, createdAt: new Date().toISOString() }]);

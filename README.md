@@ -15,7 +15,7 @@ Without Supabase keys, `npm run dev` uses a **dev-only local backend** (this bro
 ## Connect Supabase
 
 1. Create a Supabase project. In the SQL editor run `supabase/migrations/0001_init.sql`.
-2. Also run `0002_whatsapp.sql`, `0003_staff_and_rate_limit.sql`, `0004_who_and_where.sql`, `0005_edit_delete.sql` and `0006_hq_photos.sql` (before deploying the app). Create the **first** super admin by hand (Authentication → Users, then the `insert into staff` line at the bottom of `0001_init.sql`). After that, add volunteers inside the app: `/admin` → **Volunteers** (name, email, temporary password, role). That tab uses the `manage-staff` function below.
+2. Also run `0002_whatsapp.sql`, `0003_staff_and_rate_limit.sql`, `0004_who_and_where.sql`, `0005_edit_delete.sql`, `0006_hq_photos.sql` and `0007_phone_check.sql` (before deploying the app). Create the **first** super admin by hand (Authentication → Users, then the `insert into staff` line at the bottom of `0001_init.sql`). After that, add volunteers inside the app: `/admin` → **Volunteers** (name, email, temporary password, role). That tab uses the `manage-staff` function below.
 3. Copy `.env.example` to `.env.local` and fill `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (public anon key only; never the service_role key).
 4. In Netlify set the same two variables. The `_redirects` file makes `/admin` work.
 
@@ -81,8 +81,8 @@ Not verified against WAPANEL yet: whether it wants the image header and the name
 ## Go live checklist
 
 1. **Netlify**: connect the repo; build `npm run build`, publish `dist`. Environment variables: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (publishable key only, never service_role).
-2. **Hostinger DNS** for `webito.ai`: add `CNAME  pbnsparsh  →  <your-site>.netlify.app`, then add the domain in Netlify (HTTPS is automatic).
-3. **Supabase** → Authentication → URL Configuration: Site URL `https://pbnsparsh.webito.ai`.
+2. **Hostinger DNS** for `webito.ai`: add `CNAME  pbn-sparsh  →  <your-site>.netlify.app`, then add the domain in Netlify (HTTPS is automatic).
+3. **Supabase** → Authentication → URL Configuration: Site URL `https://pbn-sparsh.webito.ai`.
 4. **WhatsApp**: switch `WAPANEL_BASE_URL` and `WAPANEL_API_KEY` secrets to production (see above) and redeploy `send-whatsapp`.
 5. **Remove test data** in the SQL editor before launch:
    ```sql

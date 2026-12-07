@@ -133,10 +133,34 @@ export default function App() {
     window.scrollTo(0, 0);
   }, [step]);
 
-  function toAttend() {
+  // Tell the guest about a number that is already registered while they are still on the first step.
+  const [takenPhone, setTakenPhone] = useState('');
+  const [checking, setChecking] = useState(false);
+  const phone = normalizePhone(form.phone);
+  const phoneTaken = takenPhone !== '' && phone === takenPhone;
+
+  /** False when the number is free, or when the server cannot be asked quickly (submit checks again). */
+  async function checkPhone(p: string): Promise<boolean> {
+    if (!backend || !/^[6-9]\d{9}$/.test(p) || !navigator.onLine) return false;
+    const answer = backend.isRegistered(p).catch(() => false);
+    const taken = await Promise.race([answer, new Promise<boolean>((r) => setTimeout(r, 4000, false))]);
+    if (taken) setTakenPhone(p);
+    return taken;
+  }
+
+  useEffect(() => {
+    if (step === 1) checkPhone(phone);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phone, step]);
+
+  async function toAttend() {
     const e = validateDetails(form);
     setErrors(e);
-    if (Object.keys(e).length === 0) setStep(2);
+    if (e.phone) return;
+    setChecking(true);
+    const taken = phoneTaken || (await checkPhone(phone));
+    setChecking(false);
+    if (!taken && Object.keys(e).length === 0) setStep(2);
   }
 
   async function submit(f: FormData) {
@@ -193,7 +217,7 @@ export default function App() {
                 <Field label={T.fullName + ' *'} error={errors.fullName}>
                   <input value={form.fullName} maxLength={120} autoComplete="name" onChange={(e) => set('fullName', e.target.value)} />
                 </Field>
-                <Field label={T.whatsapp + ' *'} error={errors.phone} hint={T.whatsappHint}>
+                <Field label={T.whatsapp + ' *'} error={phoneTaken ? T.duplicate : errors.phone} hint={T.whatsappHint}>
                   <input value={form.phone} inputMode="numeric" autoComplete="tel" maxLength={16} placeholder="9876543210" onChange={(e) => set('phone', e.target.value)} />
                 </Field>
                 <Field label={T.chapter + ' *'} error={errors.chapterId}>
@@ -227,8 +251,9 @@ export default function App() {
                   {errors.photo && <span className="error">{errors.photo}</span>}
                 </div>
                 <p className="muted small">{T.privacy}</p>
-                <button type="button" className="btn gold block" onClick={toAttend}>
-                  {T.cont}
+                {phoneTaken && <p className="error">{T.duplicate}</p>}
+                <button type="button" className="btn gold block" disabled={phoneTaken || checking} onClick={toAttend}>
+                  {checking ? '…' : T.cont}
                 </button>
               </div>
             )}
