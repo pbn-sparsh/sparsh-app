@@ -7,6 +7,10 @@
   var CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
   var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   var MAX_CHILDREN = 8;
+  var EDIT_DEADLINE_LABEL = '26 December 2026';
+  var EDIT_DEADLINE_MS = Date.parse('2026-12-26T23:59:59.999+05:30');
+  var EVENT_START_MS = Date.parse('2027-01-03T13:00:00+05:30');
+  var LAST_CODE_KEY = 'sparsh2027-last-code';
   var COMPANIONS = { spouse: 'Spouse', fiance: 'Fiancé', parent: 'Parent' };
   var AGE_GROUPS = [
     { id: '0-3', label: '0 - 3 Year' },
@@ -17,20 +21,23 @@
 
   var state = defaultState();
   var lastRecord = null;
+  var pendingRecord = null;
 
   function defaultState() {
     return {
       step: 1,
       draftId: '',
       draftCode: '',
+      checkedIn: false,
+      checkedInAt: null,
+      photoDirty: true,
       firstName: '',
       lastName: '',
       chapterName: '',
       phone: '',
       email: '',
-      city: '',
+      address: '',
       organization: '',
-      designation: '',
       photo: '',
       food: '',
       companion: '',
@@ -304,17 +311,42 @@
   function readContact() {
     state.phone = $('phone').value;
     state.email = $('email').value.trim();
-    state.city = $('city').value.trim();
+    state.address = $('address').value.trim();
     state.organization = $('organization').value.trim();
-    state.designation = $('designation').value.trim();
   }
 
   function showScreen(name) {
     setHidden($('screen-attend'), name !== 'attend');
     setHidden($('screen-decline'), name !== 'decline');
+    setHidden($('screen-edit'), name !== 'edit');
+    setHidden($('screen-found'), name !== 'found');
     setHidden($('screen-form'), name !== 'form');
     setHidden($('screen-success'), name !== 'success');
     setHidden($('suggestion-box'), name === 'success');
+  }
+
+  function editsOpen() {
+    return Date.now() <= EDIT_DEADLINE_MS;
+  }
+
+  function closedMessage() {
+    return 'Changes to a saved response closed on ' + EDIT_DEADLINE_LABEL + '.';
+  }
+
+  function duplicateMessage() {
+    if (editsOpen()) {
+      return 'This number is already registered for Sparsh 2027. Use Edit your response to change it.';
+    }
+    return 'This number is already registered for Sparsh 2027. ' + closedMessage();
+  }
+
+  function rememberCode(code) {
+    if (!code) return;
+    try {
+      localStorage.setItem(LAST_CODE_KEY, code);
+    } catch (e) {
+      /* storage can be blocked in private mode */
+    }
   }
 
   function sendSuggestion() {
@@ -394,7 +426,7 @@
     var ok = true;
     ok = showError('err-firstName', state.firstName ? '' : 'Please enter a first name.') && ok;
     ok = showError('err-lastName', state.lastName ? '' : 'Please enter a last name.') && ok;
-    ok = showError('err-chapterName', state.chapterName ? '' : "Please enter your chapter's name.") && ok;
+    ok = showError('err-chapterName', state.chapterName ? '' : "Please select your chapter's name.") && ok;
     ok = showError('err-photo', state.photo ? '' : 'Please add a photograph.') && ok;
     return ok;
   }
@@ -411,7 +443,7 @@
     if (!state.email) emailMsg = 'Please enter an email address.';
     else if (!EMAIL_RE.test(state.email)) emailMsg = 'Enter a valid email address.';
     ok = showError('err-email', emailMsg) && ok;
-    ok = showError('err-city', state.city ? '' : 'Please enter a city.') && ok;
+    ok = showError('err-address', state.address ? '' : 'Please enter a home address.') && ok;
     return ok;
   }
 
@@ -431,12 +463,13 @@
     return ok;
   }
 
-  function dl(term, def) {
+  function dl(term, def, pre) {
     var wrap = document.createElement('div');
     var dt = document.createElement('dt');
     dt.textContent = term;
     var dd = document.createElement('dd');
     dd.textContent = def || '—';
+    if (pre) dd.className = 'pre';
     wrap.appendChild(dt);
     wrap.appendChild(dd);
     return wrap;
@@ -481,9 +514,8 @@
         grid.appendChild(dl("Chapter's name", state.chapterName));
         grid.appendChild(dl('WhatsApp', normalizePhone(state.phone)));
         grid.appendChild(dl('Email', state.email));
-        grid.appendChild(dl('City', state.city));
+        grid.appendChild(dl('Home address', state.address, true));
         grid.appendChild(dl('Business / company name', state.organization));
-        grid.appendChild(dl('Designation', state.designation));
         block.appendChild(grid);
       })
     );
@@ -644,7 +676,7 @@
           photoTop = 108 + lh + 16;
         } else {
           ctx.fillStyle = '#faf6ef';
-          ctx.font = '700 54px "Playfair Display", Georgia, serif';
+          ctx.font = '700 54px Inter, sans-serif';
           ctx.fillText('Sparsh 2027', width / 2, 168);
         }
 
@@ -666,7 +698,7 @@
 
         var textY = cy + r + 48;
         ctx.fillStyle = '#fffdf8';
-        ctx.font = '700 32px "Playfair Display", Georgia, serif';
+        ctx.font = '700 32px Inter, sans-serif';
         ctx.fillText(record.firstName + ' ' + record.lastName, width / 2, textY);
 
         ctx.fillStyle = '#f0d978';
@@ -706,16 +738,20 @@
       });
   }
 
-  function showSuccess(record) {
+  function showSuccess(record, updated) {
     lastRecord = record;
-    $('thanks-title').textContent =
-      'Thank you, ' + record.firstName + "! You're registered for Sparsh 2027.";
+    var kicker = $('success-kicker');
+    if (kicker) kicker.textContent = updated ? 'Response updated' : "You're in";
+    $('thanks-title').textContent = updated
+      ? 'Your response has been updated, ' + record.firstName + '.'
+      : 'Thank you, ' + record.firstName + "! You're registered for Sparsh 2027.";
     $('pass-photo').src = record.photo;
     $('pass-name').textContent = record.firstName + ' ' + record.lastName;
     $('pass-code').textContent = record.registrationCode;
     $('pass-meta').textContent = 'Attendees: ' + record.totalAttendees;
     showScreen('success');
-    burstConfetti();
+    refreshRegistrationCount();
+    if (!updated) burstConfetti();
     drawQr(record.registrationCode);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
@@ -724,15 +760,30 @@
     state = defaultState();
     $('identity-form').reset();
     $('reg-form').reset();
-    $('photo-preview').textContent = 'Photo';
-    var previewImg = $('photo-preview').querySelector('img');
-    if (previewImg) previewImg.remove();
+    setPhotoPreview('');
     lastRecord = null;
     clearErrors();
     syncChildCounts();
     updateTotal();
+    refreshEditChrome();
     showScreen('attend');
     showStep(1);
+  }
+
+  function setPhotoPreview(src) {
+    var preview = $('photo-preview');
+    if (!preview) return;
+    preview.textContent = '';
+    var old = preview.querySelector('img');
+    if (old) old.remove();
+    if (!src) {
+      preview.textContent = 'Photo';
+      return;
+    }
+    var img = document.createElement('img');
+    img.src = src;
+    img.alt = 'Photo preview';
+    preview.appendChild(img);
   }
 
   function agesFromChildren(children) {
@@ -744,7 +795,8 @@
   }
 
   function buildRecord(code, attending) {
-    var children = attending ? completeChildren() : [];
+    var children = completeChildren();
+    var phone = normalizePhone(state.phone);
     var record = {
       id: state.draftId || crypto.randomUUID(),
       registrationCode: code,
@@ -752,18 +804,17 @@
       firstName: state.firstName,
       lastName: state.lastName,
       chapterName: state.chapterName,
-      email: attending ? state.email : '',
-      city: attending ? state.city : '',
-      organization: attending ? state.organization : '',
-      designation: attending ? state.designation : '',
+      email: state.email,
+      address: state.address,
+      organization: state.organization,
       photo: state.photo,
-      foodPreference: attending ? state.food : '',
-      companion: attending ? state.companion : '',
-      withSpouse: attending ? !!state.companion : false,
+      foodPreference: state.food,
+      companion: state.companion,
+      withSpouse: attending && !!state.companion,
       additionalMembers: attending && state.companion ? 1 : 0,
       guests: attending && state.companion ? [{ name: companionLabel(state.companion) }] : [],
       childrenByAge: attending ? agesFromChildren(children) : { '0-3': 0, '4-8': 0, '9-15': 0, '16+': 0 },
-      childrenCount: children.length,
+      childrenCount: attending ? children.length : 0,
       children: children.map(function (child) {
         return {
           relation: child.relation,
@@ -771,37 +822,66 @@
           label: ageLabelById(child.ageGroup)
         };
       }),
-      specialRequirements: attending ? state.special : '',
+      specialRequirements: state.special,
       totalAttendees: attending ? 1 + (state.companion ? 1 : 0) + children.length : 0,
       createdAt: state.draftCreatedAt || new Date().toISOString(),
-      checkedIn: false,
-      checkedInAt: null,
+      checkedIn: !!state.checkedIn,
+      checkedInAt: state.checkedInAt || null,
       synced: false
     };
-    if (attending) record.phone = normalizePhone(state.phone);
+    if (phone) record.phone = phone;
     return record;
   }
 
+  function forBackup(record) {
+    var copy = Object.assign({}, record);
+    if (!state.photoDirty) copy.photo = '';
+    return copy;
+  }
+
+  function finishBackup(saved, result) {
+    if (result && result.ok === true && !result.raw && saved.id) {
+      saved.synced = true;
+      state.photoDirty = false;
+      refreshRegistrationCount();
+      return SparshDB.put(saved).then(
+        function () {
+          return { record: saved, local: true };
+        },
+        function () {
+          return { record: saved, local: true };
+        }
+      );
+    }
+    return Promise.resolve({ record: saved, local: true });
+  }
+
   function persistRegistration(record, updating) {
+    if (updating && !editsOpen()) return Promise.reject({ name: 'EditsClosed' });
+    var payload = forBackup(record);
     var write = updating ? SparshDB.put(record) : SparshDB.add(record);
     return write
       .then(function (saved) {
-        SparshBackup.sendRegistration(saved).then(function (result) {
-          if (result && result.ok === true && !result.raw && saved.id) {
-            saved.synced = true;
-            SparshDB.put(saved);
-          }
+        var sent = SparshBackup.sendRegistration(payload);
+        if (updating && navigator.onLine) {
+          return sent.then(function (result) {
+            if (result && result.error === 'edits_closed') return Promise.reject({ name: 'EditsClosed' });
+            if (result && result.error === 'duplicate') return Promise.reject({ name: 'ConstraintError' });
+            return finishBackup(saved, result);
+          });
+        }
+        sent.then(function (result) {
+          return finishBackup(saved, result);
         });
         return { record: saved, local: true };
       })
       .catch(function (err) {
-        if (err && (err.message === 'duplicate' || err.name === 'ConstraintError')) {
+        if (err && (err.name === 'EditsClosed' || err.message === 'duplicate' || err.name === 'ConstraintError')) {
           return Promise.reject(err);
         }
-        return SparshBackup.sendRegistration(record).then(function (result) {
-          if (result && result.error === 'duplicate') {
-            return Promise.reject({ name: 'ConstraintError' });
-          }
+        return SparshBackup.sendRegistration(payload).then(function (result) {
+          if (result && result.error === 'edits_closed') return Promise.reject({ name: 'EditsClosed' });
+          if (result && result.error === 'duplicate') return Promise.reject({ name: 'ConstraintError' });
           if (result && result.ok === true && !result.raw) {
             record.synced = true;
             return { record: record, local: false };
@@ -815,6 +895,10 @@
     state.draftId = record.id;
     state.draftCode = record.registrationCode;
     state.draftCreatedAt = record.createdAt;
+    state.checkedIn = !!record.checkedIn;
+    state.checkedInAt = record.checkedInAt || null;
+    rememberCode(record.registrationCode);
+    refreshEditChrome();
   }
 
   function setAttendButtons(disabled) {
@@ -827,35 +911,47 @@
     showError('err-attend', '');
     var line = $('registrant-line');
     if (line) line.textContent = state.firstName + ' ' + state.lastName + ' · ' + state.chapterName;
+    refreshEditChrome();
     showScreen('form');
     showStep(1);
   }
 
   function saveDecline() {
     if (!validateIdentity()) return;
+    if (state.draftId && !editsOpen()) {
+      showError('err-attend', closedMessage());
+      return;
+    }
     showError('err-attend', '');
+    var updating = !!state.draftId;
     setAttendButtons(true);
     var codePromise = state.draftCode ? Promise.resolve(state.draftCode) : uniqueCode();
     codePromise
       .then(function (code) {
         var record = buildRecord(code, false);
-        return persistRegistration(record, !!state.draftId);
+        return persistRegistration(record, updating);
       })
       .then(function (result) {
         var saved = result && result.record ? result.record : null;
         if (!saved) return;
         rememberDraft(saved);
-        $('decline-saved').textContent =
-          saved.firstName +
-          ' ' +
-          saved.lastName +
-          ' · ' +
-          saved.chapterName +
-          '. Your name, chapter, and photo have been saved.';
+        $('decline-saved').textContent = updating
+          ? saved.firstName + ' ' + saved.lastName + ', your response has been updated to not attending.'
+          : saved.firstName +
+            ' ' +
+            saved.lastName +
+            ' · ' +
+            saved.chapterName +
+            '. Your name, chapter, and photo have been saved.';
+        if ($('decline-code')) $('decline-code').textContent = 'Registration code ' + saved.registrationCode;
         showScreen('decline');
+        refreshRegistrationCount();
       })
-      .catch(function () {
-        showError('err-attend', 'Could not save these details. Please try again.');
+      .catch(function (err) {
+        var msg = 'Could not save these details. Please try again.';
+        if (err && err.name === 'EditsClosed') msg = closedMessage();
+        else if (err && err.name === 'ConstraintError') msg = duplicateMessage();
+        showError('err-attend', msg);
       })
       .then(function () {
         setAttendButtons(false);
@@ -877,6 +973,11 @@
     }
 
     var phone = normalizePhone(state.phone);
+    var updating = !!state.draftId;
+    if (updating && !editsOpen()) {
+      showError('err-submit', closedMessage());
+      return;
+    }
     var btn = $('btn-submit');
     btn.disabled = true;
     btn.textContent = 'Saving…';
@@ -887,33 +988,323 @@
       })
       .then(function (existing) {
         if (existing && existing.id !== state.draftId) {
-          showError('err-submit', 'This number is already registered for Sparsh 2027.');
+          showError('err-submit', duplicateMessage());
           throw new Error('duplicate');
         }
         return state.draftCode ? state.draftCode : uniqueCode();
       })
       .then(function (code) {
         var record = buildRecord(code, true);
-        return persistRegistration(record, !!state.draftId);
+        return persistRegistration(record, updating);
       })
       .then(function (result) {
         if (result && result.record) {
           rememberDraft(result.record);
-          showSuccess(result.record);
+          showSuccess(result.record, updating);
         }
       })
       .catch(function (err) {
         if (err && err.message === 'duplicate') return;
         var msg = 'Could not save this registration. Please try again.';
-        if (err && err.name === 'ConstraintError') {
-          msg = 'This number is already registered for Sparsh 2027.';
-        }
+        if (err && err.name === 'EditsClosed') msg = closedMessage();
+        else if (err && err.name === 'ConstraintError') msg = duplicateMessage();
         showError('err-submit', msg);
       })
       .then(function () {
         btn.disabled = false;
-        btn.textContent = 'Submit Registration';
+        btn.textContent = state.draftId ? 'Update registration' : 'Submit Registration';
       });
+  }
+
+  function refreshEditChrome() {
+    var editing = !!state.draftId && editsOpen();
+    var banner = $('edit-banner');
+    if (banner) {
+      banner.textContent = "You're editing a saved response. You can change it until " + EDIT_DEADLINE_LABEL + '.';
+      setHidden(banner, !editing);
+    }
+    var submit = $('btn-submit');
+    if (submit && submit.textContent !== 'Saving…') {
+      submit.textContent = state.draftId ? 'Update registration' : 'Submit Registration';
+    }
+  }
+
+  function applyEditWindow() {
+    var open = editsOpen();
+    var note = open
+      ? 'You can change this response until ' + EDIT_DEADLINE_LABEL + ' with the WhatsApp number you registered with.'
+      : closedMessage();
+    ['success-edit-note', 'decline-edit-note'].forEach(function (id) {
+      var el = $(id);
+      if (el) el.textContent = note;
+    });
+    var intro = $('edit-intro');
+    if (intro) {
+      intro.textContent =
+        'Enter the WhatsApp number you registered with. You can update your response until ' +
+        EDIT_DEADLINE_LABEL +
+        '.';
+    }
+    var launch = $('edit-launch');
+    if (launch) setHidden(launch, !open);
+    var closed = $('edit-closed-note');
+    if (closed) {
+      closed.textContent = closedMessage();
+      setHidden(closed, open);
+    }
+    if ($('btn-edit-saved')) setHidden($('btn-edit-saved'), !open);
+    if ($('btn-back-attend')) setHidden($('btn-back-attend'), !open);
+    refreshEditChrome();
+  }
+
+  function fillFormFromState() {
+    $('firstName').value = state.firstName || '';
+    $('lastName').value = state.lastName || '';
+    $('chapterName').value = state.chapterName || '';
+    setPhotoPreview(state.photo);
+    $('phone').value = state.phone || '';
+    $('email').value = state.email || '';
+    $('address').value = state.address || '';
+    $('organization').value = state.organization || '';
+    $('special').value = state.special || '';
+    document.querySelectorAll('input[name="food"]').forEach(function (input) {
+      input.checked = input.value === state.food;
+    });
+    document.querySelectorAll('input[name="companion"]').forEach(function (input) {
+      input.checked = input.value === state.companion;
+    });
+    syncChildCounts();
+    updateTotal();
+  }
+
+  function applyRecord(record) {
+    state.draftId = record.id || '';
+    state.draftCode = record.registrationCode || '';
+    state.draftCreatedAt = record.createdAt || '';
+    state.checkedIn = !!record.checkedIn;
+    state.checkedInAt = record.checkedInAt || null;
+    state.firstName = record.firstName || '';
+    state.lastName = record.lastName || '';
+    state.chapterName = record.chapterName || '';
+    state.phone = record.phone || '';
+    state.email = record.email || '';
+    state.address = record.address || '';
+    state.organization = record.organization || '';
+    state.photo = record.photo || '';
+    state.photoDirty = false;
+    state.food = record.foodPreference || '';
+    state.companion = record.companion || '';
+    state.special = record.specialRequirements || '';
+    state.children = (record.children || [])
+      .filter(function (child) {
+        return child && child.relation && child.ageGroup;
+      })
+      .map(function (child) {
+        return { relation: child.relation, ageGroup: child.ageGroup };
+      });
+    rememberCode(state.draftCode);
+    fillFormFromState();
+    refreshEditChrome();
+    showScreen('attend');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function showFound(record) {
+    pendingRecord = record;
+    var mount = $('found-summary');
+    mount.innerHTML = '';
+    mount.appendChild(dl('Name', (record.firstName || '') + ' ' + (record.lastName || '')));
+    mount.appendChild(dl("Chapter's name", record.chapterName || ''));
+    mount.appendChild(dl('Attendance', record.attending === false ? 'Not attending' : 'Attending'));
+    if (record.attending !== false) {
+      mount.appendChild(dl('Total persons', String(record.totalAttendees == null ? 1 : record.totalAttendees)));
+    }
+    var lead = $('found-lead');
+    if (lead) {
+      lead.textContent =
+        'This response was recorded earlier. You can edit it until ' + EDIT_DEADLINE_LABEL + '.';
+    }
+    showScreen('found');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function cacheRecord(record) {
+    function put() {
+      return SparshDB.put(record);
+    }
+    return put()
+      .catch(function (err) {
+        if (!err || err.name !== 'ConstraintError') return record;
+        return Promise.all([
+          record.phone ? SparshDB.getByPhone(record.phone).catch(function () { return null; }) : Promise.resolve(null),
+          record.registrationCode
+            ? SparshDB.getByCode(record.registrationCode).catch(function () { return null; })
+            : Promise.resolve(null)
+        ]).then(function (rows) {
+          var jobs = [];
+          rows.forEach(function (row) {
+            if (row && row.id && row.id !== record.id && SparshDB.remove) jobs.push(SparshDB.remove(row.id));
+          });
+          return Promise.all(jobs).then(put);
+        });
+      })
+      .then(function () {
+        return record;
+      })
+      .catch(function () {
+        return record;
+      });
+  }
+
+  function keepLocalPhoto(record) {
+    if (record.photo || !record.id) return Promise.resolve(record);
+    return SparshDB.getById(record.id)
+      .catch(function () {
+        return null;
+      })
+      .then(function (local) {
+        if (local && local.photo) record.photo = local.photo;
+        return record;
+      });
+  }
+
+  function findLocal(phone, code) {
+    return Promise.all([
+      phone ? SparshDB.getByPhone(phone).catch(function () { return null; }) : Promise.resolve(null),
+      code ? SparshDB.getByCode(code).catch(function () { return null; }) : Promise.resolve(null)
+    ]).then(function (rows) {
+      var byPhone = rows[0] || null;
+      var byCode = rows[1] || null;
+      if (byPhone && byCode && byPhone.id !== byCode.id) return { mismatch: true };
+      return { record: byCode || byPhone || null };
+    });
+  }
+
+  function lookupResponse(phone, code) {
+    if (!editsOpen()) return Promise.reject({ name: 'EditsClosed' });
+    var localTask = findLocal(phone, code);
+    var canAsk = navigator.onLine && SparshBackup.lookupRegistration;
+    if (!canAsk) {
+      return localTask.then(function (found) {
+        if (found.mismatch) return Promise.reject({ name: 'Mismatch' });
+        if (!found.record) return Promise.reject({ name: navigator.onLine ? 'NotFound' : 'Offline' });
+        return found.record;
+      });
+    }
+    return SparshBackup.lookupRegistration({ phone: phone, registrationCode: code }).then(
+      function (result) {
+        if (result && result.error === 'edits_closed') return Promise.reject({ name: 'EditsClosed' });
+        if (result && result.record && result.record.id) {
+          return keepLocalPhoto(result.record).then(cacheRecord);
+        }
+        return localTask.then(function (found) {
+          if (found.mismatch) return Promise.reject({ name: 'Mismatch' });
+          if (found.record) return found.record;
+          if (result && (result.offline || result.raw || result.error === 'unknown_type')) {
+            return Promise.reject({ name: 'Offline' });
+          }
+          return Promise.reject({ name: 'NotFound' });
+        });
+      },
+      function () {
+        return localTask.then(function (found) {
+          if (found.mismatch) return Promise.reject({ name: 'Mismatch' });
+          if (found.record) return found.record;
+          return Promise.reject({ name: 'Offline' });
+        });
+      }
+    );
+  }
+
+  function openEditScreen() {
+    if (!editsOpen()) {
+      applyEditWindow();
+      showScreen('attend');
+      return;
+    }
+    showError('err-edit', '');
+    showError('err-edit-phone', '');
+    if ($('edit-phone')) $('edit-phone').value = '';
+    showScreen('edit');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function findResponse() {
+    if (!editsOpen()) {
+      showError('err-edit', closedMessage());
+      return;
+    }
+    var phoneRaw = $('edit-phone').value.trim();
+    var phone = normalizePhone(phoneRaw);
+    var phoneMsg = '';
+    if (!phoneRaw) phoneMsg = 'Enter the WhatsApp number you registered with.';
+    else if (!/^[6-9]\d{9}$/.test(phone)) phoneMsg = 'Enter a valid 10-digit Indian mobile number.';
+    if (!showError('err-edit-phone', phoneMsg)) {
+      showError('err-edit', '');
+      return;
+    }
+    showError('err-edit', '');
+    var btn = $('btn-find-response');
+    btn.disabled = true;
+    btn.textContent = 'Looking…';
+    lookupResponse(phone, '')
+      .then(function (record) {
+        showFound(record);
+      })
+      .catch(function (err) {
+        var name = err && err.name;
+        var msg = "We couldn't find a response with those details.";
+        if (name === 'EditsClosed') msg = closedMessage();
+        else if (name === 'Mismatch') msg = 'That number and code belong to different responses. Check both and try again.';
+        else if (name === 'Offline') {
+          msg = "This device doesn't have that response, and the saved copy couldn't be reached. Try again on the phone you used to register, once you're online.";
+        }
+        showError('err-edit', msg);
+      })
+      .then(function () {
+        btn.disabled = false;
+        btn.textContent = 'Find my response';
+      });
+  }
+
+  function padTime(n) {
+    n = String(n);
+    return n.length < 2 ? '0' + n : n;
+  }
+
+  function startCountdown() {
+    function tick() {
+      var label = $('days-label');
+      var daysEl = $('count-days');
+      var hoursEl = $('count-hours');
+      var minsEl = $('count-mins');
+      var secsEl = $('count-secs');
+      if (!daysEl) return;
+      var diff = EVENT_START_MS - Date.now();
+      if (diff < 0) diff = 0;
+      var total = Math.floor(diff / 1000);
+      var days = Math.floor(total / 86400);
+      var hours = Math.floor((total % 86400) / 3600);
+      var mins = Math.floor((total % 3600) / 60);
+      var secs = total % 60;
+      daysEl.textContent = String(days);
+      hoursEl.textContent = padTime(hours);
+      minsEl.textContent = padTime(mins);
+      secsEl.textContent = padTime(secs);
+      if (label) label.textContent = diff === 0 ? 'Event day' : 'Days to go';
+    }
+    tick();
+    setInterval(tick, 1000);
+  }
+
+  function refreshRegistrationCount() {
+    var el = $('registered-count');
+    if (!el || !SparshBackup.countRegistrations) return;
+    SparshBackup.countRegistrations().then(function (result) {
+      if (result && result.ok === true && typeof result.count === 'number') {
+        el.textContent = String(result.count);
+      }
+    });
   }
 
   function bind() {
@@ -924,7 +1315,29 @@
     $('btn-yes').addEventListener('click', openRegistration);
     $('btn-no').addEventListener('click', saveDecline);
     $('btn-back-attend').addEventListener('click', function () {
+      if (state.draftId && !editsOpen()) {
+        if ($('decline-edit-note')) $('decline-edit-note').textContent = closedMessage();
+        return;
+      }
+      refreshEditChrome();
       showScreen('attend');
+    });
+    $('btn-open-edit').addEventListener('click', openEditScreen);
+    $('edit-form').addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      findResponse();
+    });
+    $('btn-edit-cancel').addEventListener('click', function () {
+      showScreen('attend');
+    });
+    $('btn-edit-saved').addEventListener('click', function () {
+      if (!editsOpen()) {
+        applyEditWindow();
+        return;
+      }
+      refreshEditChrome();
+      showScreen('attend');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     });
     $('btn-back-identity').addEventListener('click', function () {
       showScreen('attend');
@@ -971,12 +1384,8 @@
       compressImage(file)
         .then(function (dataUrl) {
           state.photo = dataUrl;
-          var preview = $('photo-preview');
-          preview.textContent = '';
-          var img = document.createElement('img');
-          img.src = dataUrl;
-          img.alt = 'Photo preview';
-          preview.appendChild(img);
+          state.photoDirty = true;
+          setPhotoPreview(dataUrl);
         })
         .catch(function (err) {
           state.photo = '';
@@ -996,8 +1405,17 @@
     $('btn-download').addEventListener('click', function () {
       if (lastRecord) downloadPass(lastRecord);
     });
-    $('btn-another').addEventListener('click', resetAll);
+    $('btn-found-back').addEventListener('click', function () {
+      showScreen('edit');
+    });
+    $('btn-found-edit').addEventListener('click', function () {
+      if (pendingRecord) applyRecord(pendingRecord);
+    });
     $('btn-send-suggestion').addEventListener('click', sendSuggestion);
+
+    applyEditWindow();
+    startCountdown();
+    refreshRegistrationCount();
   }
 
   if (document.readyState === 'loading') {

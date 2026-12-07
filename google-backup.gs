@@ -17,6 +17,8 @@
  */
 
 var BACKUP_KEY = 'sparsh2027-backup';
+// Last day a saved response can be changed, inclusive, in Asia/Kolkata.
+var EDIT_DEADLINE = '2026-12-26';
 
 function doGet() {
   var url = getSpreadsheet_().getUrl();
@@ -44,6 +46,12 @@ function doPost(e) {
     }
     if (payload.type === 'registration') {
       return json_(upsertRegistration_(payload.record || {}));
+    }
+    if (payload.type === 'lookup') {
+      return json_(lookupRegistration_(payload.phone, payload.registrationCode));
+    }
+    if (payload.type === 'count') {
+      return json_(countRegistrations_());
     }
     if (payload.type === 'batch') {
       var records = payload.records || [];
@@ -119,7 +127,8 @@ var REG_HEADERS = [
   'children16plus',
   'chapterName',
   'attending',
-  'companion'
+  'companion',
+  'address'
 ];
 
 var SUG_HEADERS = ['id', 'name', 'text', 'createdAt', 'backedUpAt'];
@@ -162,14 +171,32 @@ function getPhotoFolder_() {
   return folder;
 }
 
+function editsOpen_() {
+  var today = Utilities.formatDate(new Date(), 'Asia/Kolkata', 'yyyy-MM-dd');
+  return today <= EDIT_DEADLINE;
+}
+
+function phoneDigits_(value) {
+  var d = String(value == null ? '' : value).replace(/\D/g, '');
+  if (d.length > 10 && d.substring(0, 2) === '91') d = d.substring(2);
+  if (d.length === 11 && d.charAt(0) === '0') d = d.substring(1);
+  if (d.length > 10) d = d.substring(d.length - 10);
+  return d;
+}
+
 function findRow_(sheet, columnIndex, value) {
-  if (!value) return 0;
+  if (value == null || value === '') return 0;
   var last = sheet.getLastRow();
   if (last < 2) return 0;
   var values = sheet.getRange(2, columnIndex, last - 1, 1).getValues();
+  var target = String(value);
+  var targetDigits = columnIndex === 5 ? phoneDigits_(value) : '';
   var i;
   for (i = 0; i < values.length; i++) {
-    if (String(values[i][0]) === String(value)) return i + 2;
+    var cell = values[i][0];
+    if (columnIndex === 2 && String(cell).toUpperCase() === target.toUpperCase()) return i + 2;
+    if (String(cell) === target) return i + 2;
+    if (targetDigits && phoneDigits_(cell) === targetDigits) return i + 2;
   }
   return 0;
 }
@@ -195,10 +222,14 @@ function jsonCell_(value) {
 
 function upsertRegistration_(record) {
   if (!record || !record.id) return { ok: false, error: 'invalid_record' };
+  record.phone = phoneDigits_(record.phone);
   var sheet = getSpreadsheet_().getSheetByName('Registrations');
-  var phoneRow = findRow_(sheet, 5, record.phone);
+  var phoneRow = record.phone ? findRow_(sheet, 5, record.phone) : 0;
   var codeRow = findRow_(sheet, 2, record.registrationCode);
   var existing = codeRow || phoneRow;
+  if (existing && !editsOpen_()) {
+    return { ok: false, error: 'edits_closed' };
+  }
   if (phoneRow && codeRow && phoneRow !== codeRow) {
     return { ok: false, error: 'duplicate' };
   }
@@ -242,15 +273,19 @@ function upsertRegistration_(record) {
     ageCount_(record, '16+'),
     record.chapterName || '',
     record.attending === false ? 'No' : record.attending === true ? 'Yes' : '',
-    record.companion || ''
+    record.companion || '',
+    record.address || ''
   ];
 
   if (existing) {
-    var prev = sheet.getRange(existing, 20, 1, 2).getValues()[0];
+    var prevRow = sheet.getRange(existing, 1, 1, REG_HEADERS.length).getValues()[0];
     if (!photo) {
-      row[19] = prev[0] || '';
-      row[20] = prev[1] || '';
+      row[19] = prevRow[19] || '';
+      row[20] = prevRow[20] || '';
     }
+    if (prevRow[16]) row[16] = prevRow[16];
+    row[17] = prevRow[17];
+    row[18] = prevRow[18];
     sheet.getRange(existing, 1, 1, REG_HEADERS.length).setValues([row]);
   } else {
     sheet.appendRow(row);
@@ -282,4 +317,92 @@ function upsertSuggestion_(suggestion) {
     sheet.appendRow(row);
   }
   return { ok: true };
+}
+
+function parseJsonCell_(value) {
+  if (value == null || value === '') return null;
+  if (typeof value !== 'string') return value;
+  try {
+    return JSON.parse(value);
+  } catch (err) {
+    return null;
+  }
+}
+
+function cellText_(value) {
+  if (value == null || value === '') return '';
+  if (Object.prototype.toString.call(value) === '[object Date]' && !isNaN(value.getTime())) {
+    return value.toISOString();
+  }
+  return String(value);
+}
+
+function photoDataUrl_(fileId) {
+  if (!fileId) return '';
+  try {
+    var blob = DriveApp.getFileById(String(fileId)).getBlob();
+    var bytes = blob.getBytes();
+    if (!bytes || bytes.length > 1500000) return '';
+    return 'data:' + blob.getContentType() + ';base64,' + Utilities.base64Encode(bytes);
+  } catch (err) {
+    return '';
+  }
+}
+
+function rowToRecord_(values) {
+  var children = parseJsonCell_(values[13]);
+  if (!children || !children.length) children = [];
+  return {
+    id: cellText_(values[0]),
+    registrationCode: cellText_(values[1]),
+    firstName: cellText_(values[2]),
+    lastName: cellText_(values[3]),
+    phone: phoneDigits_(values[4]),
+    email: cellText_(values[5]),
+    organization: cellText_(values[7]),
+    foodPreference: cellText_(values[9]),
+    guests: parseJsonCell_(values[11]) || [],
+    childrenCount: values[12] === '' || values[12] == null ? 0 : Number(values[12]) || 0,
+    children: children,
+    totalAttendees: values[14] === '' || values[14] == null ? 0 : Number(values[14]) || 0,
+    specialRequirements: cellText_(values[15]),
+    createdAt: cellText_(values[16]),
+    checkedIn: values[17] === true || String(values[17]).toUpperCase() === 'TRUE',
+    checkedInAt: cellText_(values[18]) || null,
+    photo: photoDataUrl_(values[20]),
+    chapterName: cellText_(values[27]),
+    attending: String(values[28] || '') !== 'No',
+    companion: cellText_(values[29]),
+    address: cellText_(values[30])
+  };
+}
+
+function lookupRegistration_(phone, code) {
+  if (!editsOpen_()) return { ok: false, error: 'edits_closed' };
+  phone = phoneDigits_(phone);
+  code = String(code || '').trim().toUpperCase();
+  if (!phone && !code) return { ok: false, error: 'not_found' };
+  var sheet = getSpreadsheet_().getSheetByName('Registrations');
+  var codeRow = code ? findRow_(sheet, 2, code) : 0;
+  var phoneRow = phone ? findRow_(sheet, 5, phone) : 0;
+  if (codeRow && phoneRow && codeRow !== phoneRow) return { ok: false, error: 'not_found' };
+  var row = codeRow || phoneRow;
+  if (!row) return { ok: false, error: 'not_found' };
+  var values = sheet.getRange(row, 1, 1, REG_HEADERS.length).getValues()[0];
+  return { ok: true, record: rowToRecord_(values) };
+}
+
+function countRegistrations_() {
+  var sheet = getSpreadsheet_().getSheetByName('Registrations');
+  var last = sheet.getLastRow();
+  if (last < 2) return { ok: true, count: 0 };
+  var rows = sheet.getRange(2, 1, last - 1, 29).getValues();
+  var count = 0;
+  var i;
+  for (i = 0; i < rows.length; i++) {
+    if (!String(rows[i][0] || '').trim()) continue;
+    if (String(rows[i][28] || '') === 'No') continue;
+    count += 1;
+  }
+  return { ok: true, count: count };
 }

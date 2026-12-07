@@ -1,5 +1,5 @@
 /* Sparsh 2027 service worker — caches the full app for offline use. */
-var CACHE = 'sparsh-2027-v13';
+var CACHE = 'sparsh-2027-v22';
 
 var ASSETS = [
   './',
@@ -13,8 +13,9 @@ var ASSETS = [
   './manifest.json',
   './lib/qrcode.min.js',
   './lib/jsQR.js',
-  './fonts/playfair-display.woff2',
-  './fonts/inter.woff2',
+  './fonts/inter-400.woff2',
+  './fonts/inter-600.woff2',
+  './fonts/inter-700.woff2',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/apple-touch-icon.png',

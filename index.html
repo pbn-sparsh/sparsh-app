@@ -11,7 +11,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icons/icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="style.css?v=12">
+  <link rel="stylesheet" href="style.css?v=22">
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to registration</a>
@@ -23,14 +23,41 @@
       <h1 class="hero-logo">
         <img src="images/logo.png" width="1600" height="728" alt="Sparsh 2027">
       </h1>
-      <p class="hero-tagline">A gathering of hearts. An evening to remember.</p>
+      <p class="hero-tagline">&ldquo;A celebration that connects hearts, appreciates achievements and creates lasting memories.&rdquo;</p>
+      <section class="event-panel" aria-labelledby="event-details-title">
+        <h2 id="event-details-title" class="event-kicker">Event details</h2>
+        <dl class="event-facts">
+          <div>
+            <dt>Date</dt>
+            <dd>03 Jan, 2027</dd>
+          </div>
+          <div>
+            <dt>Time</dt>
+            <dd>1PM onwards</dd>
+          </div>
+          <div>
+            <dt>Venue</dt>
+            <dd>Sampada Festivity, Ring road, behind railway bridge, near anthem circle, Surat</dd>
+          </div>
+        </dl>
+        <p class="event-kicker" id="days-label">Days to go</p>
+        <div class="countdown-grid" role="timer" aria-labelledby="days-label">
+          <div><strong id="count-days">0</strong><span>Days</span></div>
+          <div><strong id="count-hours">00</strong><span>Hours</span></div>
+          <div><strong id="count-mins">00</strong><span>Minutes</span></div>
+          <div><strong id="count-secs">00</strong><span>Seconds</span></div>
+        </div>
+        <p class="event-kicker">Total people registered</p>
+        <p class="registered-total"><strong id="registered-count">—</strong></p>
+      </section>
     </header>
 
     <main id="main" class="wrap">
 
       <section id="screen-attend" class="card" aria-labelledby="attend-title">
+        <p id="edit-banner" class="edit-banner hidden" role="status"></p>
         <h2 id="attend-title" class="serif" style="margin-top:0;color:var(--indigo-900);font-size:1.55rem;">Will you be attending Sparsh 2027?</h2>
-        <p style="color:var(--ink-muted);margin-top:0;">Add your name, chapter, and photo first. If you can't attend, those details are still saved.</p>
+        <p style="color:var(--ink-muted);margin-top:0;">Add your name, chapter, and photo first. If you can't join us this time, you are still warmly welcome — we'll save your details and look forward to seeing you at the next Sparsh.</p>
         <form id="identity-form" novalidate>
           <div class="grid-2">
             <div class="field">
@@ -46,7 +73,22 @@
           </div>
           <div class="field">
             <label for="chapterName">Your chapter's name <span class="req">*</span></label>
-            <input id="chapterName" name="chapterName" type="text" required maxlength="120">
+            <select id="chapterName" name="chapterName" required>
+              <option value="">Select your chapter</option>
+              <option>Alpha</option>
+              <option>Beta</option>
+              <option>Gamma</option>
+              <option>Delta</option>
+              <option>Epsilon</option>
+              <option>Omega</option>
+              <option>Sigma</option>
+              <option>Ethos</option>
+              <option>Alchemist</option>
+              <option>Benzene</option>
+              <option>Carbon</option>
+              <option>Salt</option>
+              <option>Oxygen</option>
+            </select>
             <span class="error" id="err-chapterName"></span>
           </div>
           <div class="field">
@@ -73,8 +115,40 @@
               <small>Save my details</small>
             </button>
           </div>
+          <p class="edit-launch" id="edit-launch">
+            <button type="button" class="link-btn" id="btn-open-edit">Edit your response</button>
+          </p>
+          <p class="hint edit-closed-note hidden" id="edit-closed-note"></p>
           <span class="error" id="err-attend"></span>
         </form>
+      </section>
+
+      <section id="screen-edit" class="card hidden" aria-labelledby="edit-title">
+        <h2 id="edit-title" class="serif" style="margin-top:0;color:var(--indigo-900);font-size:1.55rem;">Edit your response</h2>
+        <p id="edit-intro" style="color:var(--ink-muted);margin-top:0;"></p>
+        <form id="edit-form" novalidate>
+          <div class="field">
+            <label for="edit-phone">WhatsApp number</label>
+            <input id="edit-phone" name="edit-phone" type="tel" inputmode="numeric" autocomplete="off" placeholder="9876543210" maxlength="16">
+            <span class="error" id="err-edit-phone"></span>
+          </div>
+          <span class="error" id="err-edit"></span>
+          <div class="form-nav">
+            <button type="button" class="btn btn-ghost-dark" id="btn-edit-cancel">Back</button>
+            <button type="submit" class="btn btn-gold" id="btn-find-response">Find my response</button>
+          </div>
+        </form>
+      </section>
+
+      <section id="screen-found" class="card hidden" aria-labelledby="found-title">
+        <p class="hero-kicker" style="color:var(--gold-700);">Saved response</p>
+        <h2 id="found-title" class="serif" style="margin-top:0;color:var(--indigo-900);font-size:1.55rem;">We found your earlier response.</h2>
+        <p id="found-lead" style="color:var(--ink-muted);margin-top:0;">This response was recorded earlier. You can edit it now.</p>
+        <dl class="review-grid" id="found-summary"></dl>
+        <div class="form-nav">
+          <button type="button" class="btn btn-ghost-dark" id="btn-found-back">Back</button>
+          <button type="button" class="btn btn-gold" id="btn-found-edit">Edit this response</button>
+        </div>
       </section>
 
       <section id="screen-decline" class="card hidden" aria-labelledby="decline-title">
@@ -82,8 +156,10 @@
           <p class="hero-kicker" style="color:var(--gold-700);">Until we meet again</p>
           <h2 id="decline-title">We'll miss you this time.</h2>
           <p id="decline-saved">Your name, chapter, and photo have been saved.</p>
+          <p class="response-code" id="decline-code"></p>
           <p>Hope to see you at the next Sparsh. The evening will be warmer when you can join us.</p>
-          <button type="button" class="btn btn-ghost-dark" id="btn-back-attend">Back</button>
+          <p class="hint" id="decline-edit-note"></p>
+          <button type="button" class="btn btn-ghost-dark" id="btn-back-attend">Edit your response</button>
         </div>
       </section>
 
@@ -100,7 +176,7 @@
           <div id="step-1">
             <div class="field">
               <label for="phone">WhatsApp number <span class="req">*</span></label>
-              <input id="phone" name="phone" type="tel" inputmode="numeric" autocomplete="tel" required placeholder="9876543210" maxlength="16">
+              <input id="phone" name="phone" type="tel" inputmode="numeric" autocomplete="off" required placeholder="9876543210" maxlength="16">
               <span class="hint">10-digit Indian mobile number</span>
               <span class="error" id="err-phone"></span>
             </div>
@@ -110,19 +186,13 @@
               <span class="error" id="err-email"></span>
             </div>
             <div class="field">
-              <label for="city">City <span class="req">*</span></label>
-              <input id="city" name="city" type="text" autocomplete="address-level2" required maxlength="80">
-              <span class="error" id="err-city"></span>
+              <label for="address">Home address <span class="req">*</span></label>
+              <textarea id="address" name="address" rows="3" maxlength="500" autocomplete="street-address" required placeholder="House, street, area, city, PIN"></textarea>
+              <span class="error" id="err-address"></span>
             </div>
-            <div class="grid-2">
-              <div class="field">
-                <label for="organization">Business / company name</label>
-                <input id="organization" name="organization" type="text" autocomplete="organization" maxlength="120">
-              </div>
-              <div class="field">
-                <label for="designation">Designation / Profession</label>
-                <input id="designation" name="designation" type="text" autocomplete="organization-title" maxlength="80">
-              </div>
+            <div class="field">
+              <label for="organization">Business / company name</label>
+              <input id="organization" name="organization" type="text" autocomplete="organization" maxlength="120">
             </div>
             <div class="form-nav">
               <button type="button" class="btn btn-ghost-dark" id="btn-back-identity">Back</button>
@@ -258,7 +328,7 @@
 
       <section id="screen-success" class="card hidden" aria-live="polite">
         <div class="success-hero">
-          <p class="hero-kicker" style="color:var(--gold-700);">You're in</p>
+          <p class="hero-kicker" id="success-kicker" style="color:var(--gold-700);">You're in</p>
           <h2 id="thanks-title">Thank you! You're registered for Sparsh 2027.</h2>
         </div>
         <article class="pass-card" id="pass-card">
@@ -271,9 +341,10 @@
           <div class="pass-qr" id="pass-qr" aria-label="Registration QR code"></div>
         </article>
         <p class="instruction">Please show this QR code at the registration desk on the event day.</p>
+        <p class="hint" id="success-edit-note"></p>
         <div class="btn-row">
           <button type="button" class="btn btn-gold" id="btn-download">Download QR / Pass</button>
-          <button type="button" class="btn btn-ghost-dark" id="btn-another">Register another person</button>
+          <button type="button" class="btn btn-ghost-dark" id="btn-edit-saved">Edit your response</button>
         </div>
       </section>
 
@@ -298,8 +369,8 @@
   </div>
 
   <script src="lib/qrcode.min.js"></script>
-  <script src="db.js"></script>
-  <script src="backup.js"></script>
-  <script src="app.js?v=11"></script>
+  <script src="db.js?v=20"></script>
+  <script src="backup.js?v=20"></script>
+  <script src="app.js?v=22"></script>
 </body>
 </html>

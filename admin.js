@@ -72,12 +72,14 @@
   }
 
   function partySize(row) {
+    if (row.attending === false) return 0;
     if (typeof row.totalAttendees === 'number') return row.totalAttendees;
     if (isPartyRecord(row)) return 1 + (row.withSpouse ? 1 : 0) + childrenInRow(row);
     return 1 + Number(row.additionalMembers || 0) + Number(row.childrenCount || 0);
   }
 
   function ageCount(row, id) {
+    if (row.attending === false) return 0;
     if (!row.childrenByAge || row.childrenByAge[id] == null) return '';
     return Number(row.childrenByAge[id]) || 0;
   }
@@ -132,21 +134,18 @@
   function renderStats(rows) {
     var regs = rows.length;
     var attendees = 0;
-    var regular = 0;
-    var noOnion = 0;
     var checked = 0;
+    var unsynced = 0;
     rows.forEach(function (r) {
       attendees += partySize(r);
       if (r.checkedIn) checked += 1;
-      if (r.attending === false) return;
-      if (r.foodPreference === 'regular') regular += 1;
-      else if (r.foodPreference === 'no-onion-garlic') noOnion += 1;
+      if (!r.synced) unsynced += 1;
     });
     $('stats').innerHTML =
       statCard(regs, 'Registrations') +
-      statCard(attendees, 'Total attendees') +
-      statCard(regular + ' / ' + noOnion, 'Regular / No onion-garlic') +
-      statCard(checked, 'Checked in');
+      statCard(attendees, 'Attendees') +
+      statCard(checked, 'Checked in') +
+      statCard(unsynced, 'Not yet synced');
   }
 
   function statCard(num, label) {
@@ -173,6 +172,10 @@
       : '<span class="pill pill-muted">' + no + '</span>';
   }
 
+  function homeAddress(row) {
+    return String((row && (row.address || row.city)) || '').trim();
+  }
+
   function matches(row, q) {
     if (!q) return true;
     q = q.toLowerCase();
@@ -181,7 +184,7 @@
       name.indexOf(q) !== -1 ||
       String(row.phone).indexOf(q) !== -1 ||
       String(row.registrationCode).toLowerCase().indexOf(q) !== -1 ||
-      String(row.city || '').toLowerCase().indexOf(q) !== -1 ||
+      homeAddress(row).toLowerCase().indexOf(q) !== -1 ||
       String(row.chapterName || '').toLowerCase().indexOf(q) !== -1
     );
   }
@@ -200,23 +203,24 @@
     shown.forEach(function (row) {
       var tr = document.createElement('tr');
       tr.innerHTML =
-        '<td>' +
+        '<td class="cell-name"><span class="cell-strong">' +
         escapeHtml(row.firstName + ' ' + row.lastName) +
-        (row.chapterName ? '<div class="hint">' + escapeHtml(row.chapterName) + '</div>' : '') +
+        '</span>' +
+        (row.chapterName ? '<span class="cell-sub">' + escapeHtml(row.chapterName) + '</span>' : '') +
         '</td><td>' +
-        escapeHtml(row.phone || '') +
-        '</td><td>' +
+        escapeHtml(row.phone || '—') +
+        '</td><td><span class="cell-code">' +
         escapeHtml(row.registrationCode) +
-        '</td><td>' +
-        escapeHtml(row.city || '') +
+        '</span></td><td class="cell-address">' +
+        escapeHtml(homeAddress(row) || '—') +
         '</td><td>' +
         (row.attending === false ? 'Not attending' : partySize(row)) +
         '</td><td>' +
-        escapeHtml(foodLabel(row.foodPreference)) +
+        escapeHtml(foodLabel(row.foodPreference) || '—') +
         '</td><td>' +
-        pill(!!row.checkedIn, 'Yes', 'No') +
+        pill(!!row.checkedIn, 'In', 'Waiting') +
         '</td><td>' +
-        pill(!!row.synced, 'Synced', 'Local') +
+        pill(!!row.synced, 'Synced', 'On device') +
         '</td>';
       tr.addEventListener('click', function () {
         openDetail(row);
@@ -334,8 +338,9 @@
       escapeHtml(row.phone) +
       ' · ' +
       escapeHtml(row.email) +
-      '<br>' +
-      escapeHtml(row.city || '') +
+      (homeAddress(row)
+        ? '<br><strong>Home address</strong><br>' + escapeHtml(homeAddress(row)).replace(/\n/g, '<br>')
+        : '') +
       (row.chapterName ? '<br>Chapter: ' + escapeHtml(row.chapterName) : '') +
       (row.organization ? '<br>Business / company: ' + escapeHtml(row.organization) : '') +
       '</p>' +
@@ -548,9 +553,8 @@
       'lastName',
       'phone',
       'email',
-      'city',
+      'address',
       'organization',
-      'designation',
       'chapterName',
       'attending',
       'companion',
@@ -575,8 +579,9 @@
     ];
     var lines = [headers.join(',')];
     allRows.forEach(function (r) {
-      var guests = r.guests || [];
-      var children = r.children || [];
+      var coming = r.attending !== false;
+      var guests = coming ? r.guests || [] : [];
+      var children = coming ? r.children || [] : [];
       var row = [
         r.id,
         r.registrationCode,
@@ -584,19 +589,18 @@
         r.lastName,
         r.phone,
         r.email,
-        r.city,
+        homeAddress(r),
         r.organization,
-        r.designation,
         r.chapterName || '',
         r.attending === false ? 'No' : r.attending === true ? 'Yes' : '',
-        companionLabel(r.companion),
+        coming ? companionLabel(r.companion) : '',
         r.foodPreference,
-        companionLabel(r.companion) || (isPartyRecord(r) ? (r.withSpouse ? 'Yes' : 'No') : ''),
+        coming ? companionLabel(r.companion) || (isPartyRecord(r) ? (r.withSpouse ? 'Yes' : 'No') : '') : '',
         ageCount(r, '0-3'),
         ageCount(r, '4-8'),
         ageCount(r, '9-15'),
         ageCount(r, '16+'),
-        isPartyRecord(r) ? childrenInRow(r) : r.childrenCount,
+        coming ? (isPartyRecord(r) ? childrenInRow(r) : r.childrenCount) : 0,
         partySize(r),
         guests
           .map(function (g) {

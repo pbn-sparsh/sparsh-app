@@ -90,6 +90,21 @@
       });
     },
 
+    remove: function (id) {
+      return openDB().then(function (db) {
+        return new Promise(function (resolve, reject) {
+          var tx = db.transaction(STORE, 'readwrite');
+          tx.oncomplete = function () {
+            resolve();
+          };
+          tx.onerror = function () {
+            reject(tx.error);
+          };
+          tx.objectStore(STORE).delete(id);
+        });
+      });
+    },
+
     getAll: function () {
       return txStore('readonly').then(function (store) {
         return reqToPromise(store.getAll());

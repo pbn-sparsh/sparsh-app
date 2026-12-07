@@ -72,6 +72,19 @@
       return post({ type: 'suggestion', suggestion: suggestion });
     },
 
+    countRegistrations: function () {
+      return post({ type: 'count' });
+    },
+
+    lookupRegistration: function (query) {
+      query = query || {};
+      return post({
+        type: 'lookup',
+        phone: query.phone || '',
+        registrationCode: query.registrationCode || ''
+      });
+    },
+
     sendBatch: function (records, suggestions) {
       records = records || [];
       suggestions = suggestions || [];

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#5c0e18">
+  <meta name="theme-color" content="#3d0c16">
   <meta name="description" content="Sparsh 2027 admin dashboard — check-in, reports, and local backup.">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="Sparsh Admin">
@@ -12,25 +12,26 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icons/icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=22">
 </head>
-<body>
+<body class="admin-body">
   <a class="skip-link" href="#main">Skip to dashboard</a>
-  <div id="net-badge" class="net-badge" role="status" aria-live="polite">Online</div>
+
+  <header class="desk-bar">
+    <div class="desk-brand">
+      <img src="images/logo.png" width="1600" height="728" alt="Sparsh 2027">
+      <span>Desk</span>
+    </div>
+    <div id="net-badge" class="net-badge" role="status" aria-live="polite">Online</div>
+  </header>
 
   <div class="page">
-    <header class="hero hero-admin">
-      <h1 class="hero-logo">
-        <img src="images/logo.png" width="1600" height="728" alt="Sparsh 2027">
-      </h1>
-      <p class="hero-tagline">Desk console · registrations, check-in, and backups on this device.</p>
-    </header>
-
     <main id="main" class="wrap wrap-wide">
       <section id="pin-screen" class="pin-screen">
         <div class="card pin-card">
-          <h1>Admin access</h1>
-          <p style="color:var(--ink-muted);margin-top:0;">Enter the desk PIN to unlock this device. The unlock lasts only for this browser session.</p>
+          <p class="desk-kicker">Sparsh 2027</p>
+          <h1>Desk sign-in</h1>
+          <p class="desk-lead">Enter the desk PIN. This unlock lasts for this browser session only.</p>
           <form id="pin-form" autocomplete="off">
             <div class="field">
               <label for="pin">PIN</label>
@@ -44,22 +45,29 @@
 
       <section id="dash" class="hidden">
         <div class="admin-top">
-          <h1 class="serif">Dashboard</h1>
-          <button type="button" class="btn btn-ghost" id="btn-lock">Lock</button>
+          <div>
+            <p class="desk-kicker">Sparsh 2027</p>
+            <h1 class="serif">Registrations</h1>
+            <p class="desk-lead">Check-in, export, and backup for this device.</p>
+          </div>
+          <button type="button" class="btn btn-ghost-dark" id="btn-lock">Lock</button>
         </div>
 
         <div class="stats" id="stats"></div>
 
-        <h2 class="section-title">Check-in</h2>
-        <div class="card">
+        <section class="card desk-panel">
+          <div class="desk-panel-head">
+            <h2>Check-in</h2>
+            <p>Scan a pass, or type the registration code.</p>
+          </div>
           <div class="scan-box">
             <div>
-              <p class="field-label" style="margin-top:0;">Scan QR with camera</p>
+              <p class="field-label">Camera</p>
               <div class="video-wrap">
                 <video id="scan-video" playsinline muted></video>
                 <canvas id="scan-canvas"></canvas>
               </div>
-              <div class="btn-row" style="margin-top:10px;">
+              <div class="btn-row">
                 <button type="button" class="btn btn-gold" id="btn-scan">Start camera</button>
                 <button type="button" class="btn btn-ghost-dark" id="btn-scan-stop">Stop</button>
               </div>
@@ -68,28 +76,33 @@
             <div>
               <form id="manual-form">
                 <div class="field">
-                  <label for="manual-code">Or type the registration code</label>
-                  <input id="manual-code" class="input" type="text" placeholder="SP27-XXXXXX" autocomplete="off" maxlength="12" style="text-transform:uppercase;">
+                  <label for="manual-code">Registration code</label>
+                  <input id="manual-code" class="input" type="text" placeholder="SP27-XXXXXX" autocomplete="off" maxlength="12">
                 </div>
                 <button type="submit" class="btn btn-maroon btn-block">Look up</button>
               </form>
               <div id="checkin-result" class="checkin-result"></div>
             </div>
           </div>
-        </div>
+        </section>
 
-        <h2 class="section-title">Registrations</h2>
-        <div class="card">
-          <div class="toolbar">
-            <button type="button" class="btn btn-gold" id="btn-csv">Download CSV</button>
-            <button type="button" class="btn btn-maroon" id="btn-json">Download full backup (JSON)</button>
-            <button type="button" class="btn btn-ghost-dark" id="btn-sync">Sync</button>
+        <section class="card desk-panel">
+          <div class="desk-panel-head">
+            <h2>Guest list</h2>
+            <p>Select a row to see the full registration.</p>
+          </div>
+          <div class="desk-tools">
+            <div class="field search-box">
+              <label for="search">Search</label>
+              <input id="search" class="input" type="search" placeholder="Name, chapter, WhatsApp, code, or address">
+            </div>
+            <div class="desk-actions">
+              <button type="button" class="btn btn-ghost-dark" id="btn-csv">Download CSV</button>
+              <button type="button" class="btn btn-ghost-dark" id="btn-json">Download JSON</button>
+              <button type="button" class="btn btn-gold" id="btn-sync">Sync to Google</button>
+            </div>
           </div>
           <p id="sync-msg" class="hint" role="status" aria-live="polite"></p>
-          <div class="field search-box">
-            <label for="search">Search by name, chapter, WhatsApp, code, or city</label>
-            <input id="search" class="input" type="search" placeholder="Start typing…">
-          </div>
           <div class="table-wrap">
             <table class="data" id="reg-table">
               <thead>
@@ -97,37 +110,40 @@
                   <th>Name</th>
                   <th>WhatsApp</th>
                   <th>Code</th>
-                  <th>City</th>
-                  <th>Attendees</th>
+                  <th>Address</th>
+                  <th>Party</th>
                   <th>Food</th>
-                  <th>Checked in</th>
-                  <th>Synced</th>
+                  <th>Status</th>
+                  <th>Backup</th>
                 </tr>
               </thead>
               <tbody id="reg-body"></tbody>
             </table>
           </div>
           <p id="table-empty" class="empty hidden">No registrations on this device yet.</p>
-        </div>
+        </section>
 
-        <h2 class="section-title">Suggestions</h2>
-        <div class="card">
-          <div class="toolbar">
-            <button type="button" class="btn btn-ghost-dark" id="btn-suggestions-csv">Download suggestions CSV</button>
+        <section class="card desk-panel">
+          <div class="desk-panel-head desk-panel-head-row">
+            <div>
+              <h2>Suggestions</h2>
+              <p>Notes sent from the registration page on this device.</p>
+            </div>
+            <button type="button" class="btn btn-ghost-dark" id="btn-suggestions-csv">Download CSV</button>
           </div>
-          <div id="suggestions-list"></div>
+          <div id="suggestions-list" class="suggestion-list"></div>
           <p id="suggestions-empty" class="empty hidden">No suggestions on this device yet.</p>
-        </div>
+        </section>
       </section>
     </main>
 
     <div id="modal-root"></div>
-    <p class="footer-note">Sparsh 2027 · Admin · Data never leaves this device unless you sync</p>
+    <p class="footer-note">Sparsh 2027 · Registrations stay on this device until you sync</p>
   </div>
 
   <script src="lib/jsQR.js"></script>
-  <script src="db.js?v=13"></script>
-  <script src="backup.js?v=13"></script>
-  <script src="admin.js?v=13"></script>
+  <script src="db.js?v=14"></script>
+  <script src="backup.js?v=14"></script>
+  <script src="admin.js?v=20"></script>
 </body>
 </html>
