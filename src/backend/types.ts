@@ -10,8 +10,12 @@ export interface Backend {
   isRegistered(phone: string): Promise<boolean>;
   /** Last 4 digits of the number already registered with this name and chapter, or null. */
   personRegistered(fullName: string, chapterId: string): Promise<string | null>;
-  /** A member's own earlier response (number and chapter), ready to edit; null when nothing matches. */
-  findResponse(phone: string, chapterId: string): Promise<FormData | null>;
+  /** Sends a 6 digit code on WhatsApp to a registered number (number and chapter must match). */
+  sendEditOtp(phone: string, chapterId: string): Promise<OtpSendResult>;
+  /** Checks the code; a token on success. */
+  verifyEditOtp(phone: string, code: string): Promise<{ token: string } | { error: 'wrong' | 'expired' | 'locked' }>;
+  /** A member's own earlier response (number, chapter and OTP token), ready to edit; null when nothing matches. */
+  findResponse(phone: string, chapterId: string, token: string): Promise<FormData | null>;
   /** Saves an edited response (form.editCode). The server refuses after the last edit date. */
   updateResponse(form: FormData): Promise<Registration>;
 
@@ -61,7 +65,11 @@ export interface Backend {
   removeStaff(userId: string): Promise<void>;
 }
 
+export type OtpSendResult = 'sent' | 'not_found' | 'rate_limited' | 'locked' | 'closed' | 'send_failed';
+
 export class RateLimitError extends Error {}
+/** The OTP token is missing or older than 60 minutes. */
+export class OtpRequiredError extends Error {}
 export class DuplicateError extends Error {}
 /** Same name and chapter already registered; `last4` is the end of that number. */
 export class DuplicatePersonError extends Error {

@@ -2,7 +2,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { DeviceStatus, Entry, GateGuest, Session, StaffMember, Suggestion } from '../model';
 import { emptyDetails } from '../family';
 import type { FormData, PassData, Registration } from '../types';
-import { DuplicateError, DuplicatePersonError, EditClosedError, RateLimitError, type Backend } from './types';
+import { DuplicateError, DuplicatePersonError, EditClosedError, OtpRequiredError, RateLimitError, type Backend, type OtpSendResult } from './types';
 
 const url = import.meta.env.VITE_SUPABASE_URL as string;
 const anon = import.meta.env.VITE_SUPABASE_ANON_KEY as string;
@@ -89,6 +89,7 @@ function guestError(message: string): Error | null {
   if (person) return new DuplicatePersonError(person[1]);
   if (/rate_limited/.test(message)) return new RateLimitError();
   if (/edit_closed/.test(message)) return new EditClosedError();
+  if (/otp_required/.test(message)) return new OtpRequiredError();
   return null;
 }
 
@@ -159,14 +160,27 @@ export const supabaseBackend: Backend = {
     if (f.hd) uploadHd(f.hd, photoName(data.id));
     return { ...f, id: data.id, code: data.code, createdAt: data.created_at, source: 'online' };
   },
-  async findResponse(phone, chapterId) {
-    const { data: r, error } = await sb().rpc('find_response', { p_phone: phone, p_chapter: chapterId });
+  async sendEditOtp(phone, chapterId) {
+    const { data, error } = await sb().functions.invoke('edit-otp', { body: { phone, chapter: chapterId } });
+    if (error) throw error;
+    if (data?.ok) return 'sent';
+    const known: OtpSendResult[] = ['not_found', 'rate_limited', 'locked', 'closed'];
+    return known.includes(data?.error) ? data.error : 'send_failed';
+  },
+  async verifyEditOtp(phone, code) {
+    const { data, error } = await sb().rpc('verify_edit_otp', { p_phone: phone, p_code: code });
+    if (error) throw guestError(error.message) ?? error;
+    return data?.token ? { token: String(data.token) } : { error: data?.error === 'locked' ? 'locked' : data?.error === 'wrong' ? 'wrong' : 'expired' };
+  },
+  async findResponse(phone, chapterId, token) {
+    const { data: r, error } = await sb().rpc('find_response', { p_phone: phone, p_chapter: chapterId, p_token: token });
     if (error) throw guestError(error.message) ?? error;
     if (!r) return null;
     const [first, ...rest] = String(r.full_name).split(' ');
     const details = r.details ?? { first, last: rest.join(' '), companion: '', children: emptyDetails().children };
     return {
       editCode: r.code,
+      editToken: token,
       fullName: r.full_name,
       phone: r.phone,
       chapterId: r.chapter_id,
@@ -185,10 +199,10 @@ export const supabaseBackend: Backend = {
     };
   },
   async updateResponse(f) {
-    const { data, error } = await sb().rpc('update_response', { p: { ...toParams(f), code: f.editCode } });
+    const { data, error } = await sb().rpc('update_response', { p: { ...toParams(f), code: f.editCode, edit_token: f.editToken } });
     if (error) throw guestError(error.message) ?? error;
     if (f.hd) uploadHd(f.hd, photoName(data.id, data.photo_rev));
-    return { ...f, id: data.id, code: data.code, createdAt: data.created_at, source: 'online' };
+    return { ...f, editToken: undefined, id: data.id, code: data.code, createdAt: data.created_at, source: 'online' };
   },
   async isRegistered(phone) {
     const { data, error } = await sb().rpc('phone_registered', { p_phone: phone });

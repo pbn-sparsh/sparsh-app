@@ -341,3 +341,25 @@ html.guest, .guest body { overflow-x: clip; }
   .guest *, .guest *::before, .guest *::after { animation: none !important; transition: none !important; }
   .sparkles { display: none; }
 }
+
+/* ---------- OTP: six boxes, one digit each ---------- */
+.otp { position: relative; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin-top: 2px; }
+.otp-box {
+  position: relative; display: grid; place-items: center; height: 58px; border-radius: 14px;
+  background: #fff; border: 1.5px solid #e4d9c8; font-size: 1.5rem; color: var(--maroon-900);
+  box-shadow: 0 2px 6px rgba(74, 10, 25, 0.06); transition: border-color 0.15s, box-shadow 0.15s, background 0.15s, transform 0.15s;
+}
+.otp-box b { font-weight: 800; animation: otpIn 0.18s ease both; }
+.otp-box.filled { border-color: var(--gold-500); background: linear-gradient(180deg, #fff, #fbf1d3); }
+.otp:focus-within .otp-box.active { border-color: var(--gold-500); box-shadow: 0 0 0 4px rgba(212, 175, 55, 0.25); transform: translateY(-2px); }
+.otp:focus-within .otp-box.active:not(.filled)::after { content: ''; width: 2px; height: 24px; border-radius: 1px; background: var(--maroon-700); animation: otpCaret 1s step-end infinite; }
+.otp.bad .otp-box, .otp.bad:focus-within .otp-box.active { border-color: var(--danger); background: #fff6f5; }
+/* the real input covers the boxes but is not seen; 16px stops iPhone zooming in */
+.otp input[inputmode] { position: absolute; inset: 0; height: 100%; padding: 0; border: 0; background: transparent; box-shadow: none; color: transparent; caret-color: transparent; font-size: 16px; }
+.otp input::selection { background: transparent; }
+.otp-error { text-align: center; }
+.btn.otp-verify { margin-top: 18px; }
+.otp-links { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; margin-top: 10px; font-size: 0.88rem; }
+@keyframes otpIn { from { opacity: 0; transform: scale(0.6); } }
+@keyframes otpCaret { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .otp-box, .otp-box b { animation: none; transition: none; } .otp:focus-within .otp-box.active { transform: none; } }

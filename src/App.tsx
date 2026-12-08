@@ -10,7 +10,7 @@ import { dropPass, savePass } from './myPass';
 import AreaPicker from './AreaPicker';
 import { keepArea } from './areas';
 import PhotoCropper from './PhotoCropper';
-import { backend, DuplicateError, DuplicatePersonError, EditClosedError, RateLimitError } from './backend';
+import { backend, DuplicateError, DuplicatePersonError, EditClosedError, OtpRequiredError, RateLimitError } from './backend';
 import { clearDraft, loadDraft, saveDraft } from './storage';
 import type { FormData, Registration } from './types';
 import { emptyForm } from './types';
@@ -213,7 +213,7 @@ export default function App() {
       setDone(reg);
       setStep(5);
     } catch (err) {
-      setSubmitError(err instanceof DuplicatePersonError ? T.samePerson(err.last4) : err instanceof EditClosedError ? T.editClosed : err instanceof DuplicateError ? T.duplicate : err instanceof RateLimitError ? T.tooMany : T.needInternet);
+      setSubmitError(err instanceof DuplicatePersonError ? T.samePerson(err.last4) : err instanceof EditClosedError ? T.editClosed : err instanceof OtpRequiredError ? T.otpNeeded : err instanceof DuplicateError ? T.duplicate : err instanceof RateLimitError ? T.tooMany : T.needInternet);
     } finally {
       setBusy(false);
     }

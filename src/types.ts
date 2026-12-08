@@ -18,6 +18,7 @@ export interface FormData {
   area?: string; // locality, kept and shown together with the address
   details?: Details; // who is coming; walk-ins do not have it
   editCode?: string; // set while a member is changing their own earlier response
+  editToken?: string; // proof of the WhatsApp OTP, sent with the change
 }
 
 export interface Registration extends FormData {

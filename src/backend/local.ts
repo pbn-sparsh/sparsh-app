@@ -31,9 +31,18 @@ export const localBackend: Backend = {
     await kvSet('srv.regs', [...all, reg]);
     return reg;
   },
-  async findResponse(phone, chapterId) {
+  // Dev only: no WhatsApp here, the code is always 123456.
+  async sendEditOtp(phone, chapterId) {
+    const all = await kvGet<Registration[]>('srv.regs', []);
+    return all.some((x) => x.source === 'online' && x.phone === phone && x.chapterId === chapterId) ? 'sent' : 'not_found';
+  },
+  async verifyEditOtp(phone, code) {
+    return code === '123456' ? { token: 'dev-' + phone } : { error: 'wrong' };
+  },
+  async findResponse(phone, chapterId, token) {
+    if (token !== 'dev-' + phone) throw new Error('otp_required');
     const r = (await kvGet<Registration[]>('srv.regs', [])).find((x) => x.source === 'online' && x.phone === phone && x.chapterId === chapterId);
-    return r ? { ...r, editCode: r.code, hd: undefined } : null;
+    return r ? { ...r, editCode: r.code, editToken: token, hd: undefined } : null;
   },
   async updateResponse(form) {
     const all = await kvGet<Registration[]>('srv.regs', []);
