@@ -45,6 +45,7 @@ export default function Dashboard({ online }: { online: boolean }) {
   const [err, setErr] = useState('');
   const [waMsg, setWaMsg] = useState('');
   const [waBusy, setWaBusy] = useState(false);
+  const [waList, setWaList] = useState(false);
   const [ideas, setIdeas] = useState<Suggestion[] | null>(null);
 
   async function retryWhatsApp() {
@@ -183,6 +184,9 @@ export default function Dashboard({ online }: { online: boolean }) {
     ...repeated(active.map((h) => h.userName ?? '')).map((n) => `${n} is signed in on more than one phone. Use one login per volunteer.`),
   ];
 
+  // the same guests the Pending and Failed bars count
+  const waWaiting = data.regs.filter((r) => !r.waStatus || r.waStatus === 'sending' || r.waStatus === 'failed');
+
   return (
     <>
       <section className="card">
@@ -241,9 +245,25 @@ export default function Dashboard({ online }: { online: boolean }) {
             <p className="muted small">All passes are sent.</p>
           )}
           {waMsg && <p className="muted small">{waMsg}</p>}
-          {data.regs.filter((r) => r.waStatus === 'failed').slice(0, 5).map((r) => (
-            <p key={r.id} className="alert bad">{r.fullName}: {r.waError || 'unknown error'}</p>
-          ))}
+          {waWaiting.length > 0 && (
+            <button type="button" className="link" aria-expanded={waList} onClick={() => setWaList(!waList)}>
+              {waList ? 'Hide list' : `View pending / failed list (${waWaiting.length})`}
+            </button>
+          )}
+          {waList && waWaiting.length > 0 && (
+            <ul className="list static">
+              {waWaiting.map((r) => (
+                <li key={r.id}>
+                  <span>
+                    <b>{r.fullName}</b>
+                    <small>{CHAPTERS.find((c) => c.id === r.chapterId)?.name ?? r.chapterId} · {r.phone}</small>
+                    {r.waStatus === 'failed' && <small>{r.waError || 'unknown error'}</small>}
+                  </span>
+                  <span className={'pill ' + (r.waStatus === 'failed' ? 'bad' : 'warn')}>{r.waStatus === 'failed' ? 'Failed' : r.waStatus === 'sending' ? 'Sending' : 'Pending'}</span>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
       )}
       <section className="card">
